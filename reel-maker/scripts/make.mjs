@@ -171,8 +171,12 @@ await cdp.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port
 let ready = false;
 for (let i = 0; i < 400 && !ready; i++) { ready = await cdp.evaluate("window.ready === true").catch(() => false); if (!ready) await new Promise((r) => setTimeout(r, 50)); }
 if (!ready) { await shutdown(cdp, child, profile); die("The drawing page did not start."); }
-const script = SCRIPTS[language];
-if (script && !(await cdp.evaluate(`window.scriptOk(${JSON.stringify(script.sample[0])}, ${JSON.stringify(script.sample[1])})`))) { await shutdown(cdp, child, profile); die(`This computer has no typeface for ${script.name}, so ${LANGUAGES[language]} words would show as empty boxes. Install one (Linux: apt install fonts-noto-core; or download Noto Sans ${script.name}) and run again.`); }
+// Every script the reel shows needs a typeface: the language's own, and any other that a scene's words are written in
+// (a title may be in another script than the voice, such as an English or Hindi title on a Tamil reel).
+const shown = spec.scenes.map((s) => `${s.say || ""} ${s.text || ""}`).join(" ");
+for (const script of Object.values(SCRIPTS).filter((sc) => sc === SCRIPTS[language] || sc.test.test(shown))) {
+  if (!(await cdp.evaluate(`window.scriptOk(${JSON.stringify(script.sample[0])}, ${JSON.stringify(script.sample[1])})`))) { await shutdown(cdp, child, profile); die(`This computer has no typeface for ${script.name}, so those words would show as empty boxes. Install one (Linux: apt install fonts-noto-core; or download Noto Sans ${script.name}) and run again.`); }
+}
 const captionFit = await cdp.evaluate("window.captionFit()");
 
 const silent = join(work, "picture.mp4");
