@@ -74,7 +74,11 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "Instagram post", "portrait post", "4 by 5" | `"shape": "4:5"` |
 | "5 by 4" | `"shape": "5:4"` |
 | "2K", "1440p", "sharper" | `"size": "2k"` |
-| "cinematic", "film look" | `"fps": 24` |
+| "cinematic", "film look", "devotional", "spiritual", "calm", "like a film" | `"look": "cinematic"` and `"fps": 24` (see "The cinematic look") |
+| "start on the face, pull back", "move across the painting" | a `camera` move on that scene |
+| "petals", "floating dust", "no grain", "warmer" | `effects` |
+| "a shloka", "a verse", Sanskrit words on screen | `text` in Devanagari with `\n` between its lines, `"type": "serif"` |
+| "slower transitions", "softer" | `"transition": "dissolve"` and `transitionSeconds` |
 | "smooth", "60 fps" | `"fps": 60` |
 | "HDR" | `"range": "hdr"` and tell them: HDR here is standard pictures placed in HLG with highlights lifted; it plays as HDR on phones, and looks best shot-for-HDR only if their own clips were |
 | "Hindi", writes in Hindi | `"language": "hi"`, script in Devanagari |
@@ -87,8 +91,34 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 Caption styles: `karaoke`, `pop`, `box`, `bar`, `outline`, `typewriter`, `marker`,
 `minimal`, `none`. Motions: `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`,
 `pan-down`, `drift`, `none`. Transitions: `cut`, `fade`, `slide-left`, `slide-right`,
-`slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash`. Text animations:
-`rise`, `pop`, `type`, `fade`, `none`.
+`slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash`, `dissolve`. Text
+animations: `rise`, `pop`, `type`, `fade`, `none`.
+
+## The cinematic look
+
+`"look": "cinematic"` makes a reel that feels edited: a soft glow on bright areas,
+darkened edges, film grain, a warm grade, floating dust, a serif typeface, slow
+dissolves and words that fade in. Use it for devotional, reflective and story reels;
+keep `plain` (the default) for explainers.
+
+- **Tune or switch off any part** with `effects`: `glow`, `vignette` and `grain` from 0
+  to 1, `grade` (`warm`, `gold`, `cool`, `none`), `particles` (`dust`, `petals`, `none`).
+  Petals take the theme's accent colour. `effects` also works without the look.
+- **Camera moves.** A scene with a picture can say where the camera starts and ends:
+  `"camera": { "from": { "x": 0.35, "y": 0.5, "zoom": 2.6 }, "to": "whole" }`. `x` and `y`
+  are shares of the picture (0 left or top, 1 right or bottom), `zoom` is 1 to 4. Names
+  work too: `whole`, `center`, `top`, `bottom`, `left`, `right`. Look at the picture
+  first and aim at what matters in it (a face, the hands, the flame); never guess the
+  point. A camera move replaces `motion`.
+- **Type.** `"type": "serif"` (the look's default) draws Latin words in Judson and
+  Devanagari in Tiro Devanagari Sanskrit; both come with the skill. `"type": "sans"`
+  keeps the bold sans. A verse keeps its line breaks: write `\n` between lines, up to 4.
+- **Transitions.** `dissolve` melts one picture into the next with a soft light in the
+  middle; it is the look's default and lasts 1.2 seconds. `transitionSeconds` (0.2 to 3)
+  sets any transition's length on that scene.
+- **Pace.** Give a verse time: a silent scene of 4 to 6 seconds, then the meaning. Do
+  not hold one still picture past 6.5 seconds without a camera move.
+- With grain on, the file's rate is capped so it stays a sensible size.
 
 ## Finding media
 

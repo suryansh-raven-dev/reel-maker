@@ -42,6 +42,9 @@ One JSON file describes a reel. Paths are relative to the file.
 | `captions.position` | `bottom` (default), `middle`, `top`; must differ from a scene's `textPosition` |
 | `captions.uppercase` | capitals, Latin script only |
 | `theme` | `background` (one colour or two for a gradient), `text`, `accent`, `font`; hex colours |
+| `look` | `plain` (default) or `cinematic`: glow, darkened edges, grain, a warm grade, floating dust, serif type, dissolves |
+| `effects` | tunes the look, or adds parts of it to a plain reel: `glow`, `vignette`, `grain` (0 to 1), `grade` (`none`, `warm`, `gold`, `cool`), `particles` (`none`, `dust`, `petals`) |
+| `type` | `sans` (default) or `serif` (the cinematic look's default): Judson for Latin, Tiro Devanagari Sanskrit for Devanagari |
 | `music` | `file` (the user's own audio) and `volume` 0 to 1 (default 0.22); it dips under the voice and fades out |
 | `progress` | `true` draws a thin progress line at the bottom |
 | `post` | `title`, `caption`, `hashtags`: written to `<name>-post.txt` |
@@ -52,14 +55,16 @@ One JSON file describes a reel. Paths are relative to the file.
 |---|---|
 | `id` | small letters, digits, dashes; unique |
 | `say` | what the voice says. A scene lasts as long as its voice. |
-| `text` | words on screen, under 70 characters |
+| `text` | words on screen, under 70 characters a line; `\n` starts a new line (4 at most) |
 | `seconds` | length of a scene with no `say` (default 2.6) |
 | `media` | a picture (jpg, png, webp, heic...) or a video (mp4, mov, webm...). Left out: words on a moving coloured background. |
 | `mediaStart` | seconds into a video to start from |
 | `fit` | `cover` (fills the frame, default) or `contain` (whole picture over a blurred copy; use for wide pictures) |
 | `motion` | `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`, `pan-down`, `drift`, `none`; varies by itself when left out |
-| `transition` | how this scene arrives: `cut`, `fade` (default), `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash` |
-| `textAnimation` | `rise` (default), `pop`, `type`, `fade`, `none` |
+| `transition` | how this scene arrives: `cut`, `fade` (default), `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash`, `dissolve` (the cinematic look's default) |
+| `camera` | a move across the picture, instead of `motion`: `{ "from": { "x": 0.35, "y": 0.5, "zoom": 2.6 }, "to": "whole" }`. `x`, `y`: shares of the picture; `zoom`: 1 to 4. Names: `whole`, `center`, `top`, `bottom`, `left`, `right` |
+| `transitionSeconds` | how long this scene's transition lasts, 0.2 to 3 (never more than 6 tenths of either scene) |
+| `textAnimation` | `rise` (default; `fade` in the cinematic look), `pop`, `type`, `fade`, `none` |
 | `textPosition` | `top` (default), `middle`, `bottom` |
 
 ## Writing well

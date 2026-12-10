@@ -35,7 +35,32 @@ export const SCRIPTS = {
 export const VOICE_LANGUAGE = { hinglish: "hi" };
 const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
-export const TRANSITIONS = ["cut", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
+export const TRANSITIONS = ["cut", "fade", "dissolve", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
+// A look is a set of defaults; "effects" turns each part up, down or off.
+export const LOOKS = {
+  plain: { effects: { glow: 0, vignette: 0, grain: 0, grade: "none", particles: "none" }, type: "sans", transition: "fade", textAnimation: "rise" },
+  cinematic: { effects: { glow: 0.6, vignette: 0.6, grain: 0.4, grade: "warm", particles: "dust" }, type: "serif", transition: "dissolve", textAnimation: "fade" },
+};
+export const GRADES = ["none", "warm", "gold", "cool"];
+export const PARTICLES = ["none", "dust", "petals"];
+export const TYPES = ["sans", "serif"];
+// Where a camera move may start or end, by name. x and y are shares of the picture; zoom 1 shows it as "fit" places it.
+export const CAMERA_PLACES = {
+  whole: { x: 0.5, y: 0.5, zoom: 1 }, center: { x: 0.5, y: 0.5, zoom: 1.6 }, top: { x: 0.5, y: 0.25, zoom: 1.6 }, bottom: { x: 0.5, y: 0.75, zoom: 1.6 },
+  left: { x: 0.25, y: 0.5, zoom: 1.6 }, right: { x: 0.75, y: 0.5, zoom: 1.6 },
+};
+export const cameraPoint = (v) => (typeof v === "string" ? CAMERA_PLACES[v] : v && typeof v === "object" ? { x: v.x ?? 0.5, y: v.y ?? 0.5, zoom: v.zoom ?? 1 } : null);
+const cameraProblem = (v) => {
+  if (typeof v === "string") return CAMERA_PLACES[v] ? null : `"${v}" is not one of: ${Object.keys(CAMERA_PLACES).join(", ")}`;
+  if (!v || typeof v !== "object") return "say where, as a name or as { x, y, zoom }";
+  for (const k of ["x", "y"]) if (v[k] !== undefined && !(typeof v[k] === "number" && v[k] >= 0 && v[k] <= 1)) return `${k} is a share of the picture, from 0 to 1`;
+  if (v.zoom !== undefined && !(typeof v.zoom === "number" && v.zoom >= 1 && v.zoom <= 4)) return "zoom is from 1 (the whole view) to 4";
+  return null;
+};
+export const lookOf = (spec) => {
+  const base = LOOKS[spec.look || "plain"] || LOOKS.plain;
+  return { ...base, name: LOOKS[spec.look] ? spec.look : "plain", type: spec.type || base.type, effects: { ...base.effects, ...(spec.effects || {}) } };
+};
 export const TEXT_ANIMATIONS = ["rise", "pop", "type", "fade", "none"];
 export const FITS = ["cover", "contain"];
 export const POSITIONS = ["top", "middle", "bottom"];
@@ -58,6 +83,8 @@ export const AUDIO_TYPES = [".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac"];
 export const LEAD_MS = 380; // a scene is on screen this long before its voice starts
 export const TAIL_MS = 420; // and this long after it ends
 export const TRANSITION_MS = 480;
+export const DISSOLVE_MS = 1200; // a dissolve is slow by nature
+export const TRANSITION_RANGE = [0.2, 3]; // seconds a scene may ask for
 export const SILENT_MS = 2600; // a scene with nothing said
 export const STILL_MAX_MS = 6500; // one still picture held longer than this drags
 export const LIMITS = { shorts: 180, reels: 90 }; // seconds
@@ -80,6 +107,18 @@ export function specProblems(spec, base) {
   one("language", spec.language, Object.keys(LANGUAGES));
   one("captions.style", spec.captions?.style, Object.keys(CAPTION_STYLES));
   one("captions.position", spec.captions?.position, POSITIONS);
+  one("look", spec.look, Object.keys(LOOKS));
+  one("type", spec.type, TYPES);
+  if (spec.effects !== undefined) {
+    const e = spec.effects;
+    if (!e || typeof e !== "object" || Array.isArray(e)) out.push('effects: write it as { "glow": 0.6, "vignette": 0.6, "grain": 0.4, "grade": "warm", "particles": "dust" }');
+    else {
+      for (const k of Object.keys(e)) if (!["glow", "vignette", "grain", "grade", "particles"].includes(k)) out.push(`effects: "${k}" is not one of: glow, vignette, grain, grade, particles`);
+      for (const k of ["glow", "vignette", "grain"]) if (e[k] !== undefined && !(typeof e[k] === "number" && e[k] >= 0 && e[k] <= 1)) out.push(`effects.${k} is a number from 0 (off) to 1 (strongest)`);
+      one("effects.grade", e.grade, GRADES);
+      one("effects.particles", e.particles, PARTICLES);
+    }
+  }
   if (!Array.isArray(spec.scenes) || !spec.scenes.length) return [...out, "scenes: a reel needs at least one scene"];
   const ids = new Set();
   const language = spec.language || "en", script = SCRIPTS[language];
@@ -97,7 +136,17 @@ export function specProblems(spec, base) {
     one(`${name} textAnimation`, s.textAnimation, TEXT_ANIMATIONS);
     one(`${name} fit`, s.fit, FITS);
     one(`${name} textPosition`, s.textPosition, POSITIONS);
-    if (s.text && letters(s.text) > 70) out.push(`${name}: the words on screen are ${letters(s.text)} characters; keep them under 70`);
+    // "\n" in the words starts a new line, as a verse needs.
+    const lines = String(s.text || "").split("\n");
+    if (s.text && lines.length > 4) out.push(`${name}: the words on screen are ${lines.length} lines; keep them to 4`);
+    for (const line of lines) if (letters(line) > 70) out.push(`${name}: a line of the words on screen is ${letters(line)} characters; keep each line under 70`);
+    if (s.camera !== undefined) {
+      if (!s.camera || typeof s.camera !== "object" || s.camera.from === undefined || s.camera.to === undefined) out.push(`${name}: camera needs where it starts and ends: { "from": { "x": 0.5, "y": 0.3, "zoom": 2 }, "to": "whole" }`);
+      else for (const k of ["from", "to"]) { const bad = cameraProblem(s.camera[k]); if (bad) out.push(`${name}: camera.${k}: ${bad}`); }
+      if (s.camera && !s.media) out.push(`${name}: a camera move needs a picture or a video ("media")`);
+    }
+    if (s.transitionSeconds !== undefined && !(typeof s.transitionSeconds === "number" && s.transitionSeconds >= TRANSITION_RANGE[0] && s.transitionSeconds <= TRANSITION_RANGE[1])) out.push(`${name}: transitionSeconds is from ${TRANSITION_RANGE[0]} to ${TRANSITION_RANGE[1]}`);
+    if (s.transitionSeconds !== undefined && (i === 0 || s.transition === "cut")) out.push(`${name}: transitionSeconds needs a transition; ${i === 0 ? "the first scene has none" : "a cut has no length"}`);
     if (s.media) {
       if (/^[a-z]+:\/\//i.test(s.media)) out.push(`${name}: media must be a file on this computer, not a web address`);
       else {
@@ -122,15 +171,22 @@ export const estimateMs = (say, language) => Math.round((words(say).length / (la
 // Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.
 export function buildTimeline(spec, narration) {
   let at = 0;
+  const look = lookOf(spec);
+  const lengths = [];
   const scenes = spec.scenes.map((s, i) => {
     const voiced = narration?.[s.id];
     const audioMs = s.say ? (voiced ? voiced.ms : estimateMs(s.say, spec.language || "en")) : 0;
     const dur = s.say ? LEAD_MS + audioMs + TAIL_MS : Math.round((s.seconds || SILENT_MS / 1000) * 1000);
-    const transition = i === 0 ? "cut" : s.transition || "fade";
+    const transition = i === 0 ? "cut" : s.transition || look.transition;
+    lengths.push(dur);
+    // A transition never takes more than 6 tenths of the scene it leaves or the scene it enters.
+    const asked = s.transitionSeconds ? s.transitionSeconds * 1000 : transition === "dissolve" ? DISSOLVE_MS : TRANSITION_MS;
+    const room = Math.round(Math.min(dur, lengths[i - 1] ?? dur) * (s.transitionSeconds || transition === "dissolve" ? 0.6 : 0.4));
     const scene = {
       id: s.id, index: i, start: at, dur, end: at + dur, audioMs, voiceAt: s.say ? at + LEAD_MS : null,
-      say: s.say || "", text: s.text || "", textPosition: s.textPosition || "top", textAnimation: s.textAnimation || "rise",
-      motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs: transition === "cut" ? 0 : Math.min(TRANSITION_MS, Math.round(dur * 0.4)),
+      say: s.say || "", text: s.text || "", textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
+      motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs: transition === "cut" ? 0 : Math.min(asked, room),
+      camera: s.camera && s.media ? { from: cameraPoint(s.camera.from), to: cameraPoint(s.camera.to) } : null,
       words: voiced ? voiced.words.map((w) => ({ text: w.text, at: at + LEAD_MS + w.ms })) : [],
       audio: voiced?.file || null,
     };

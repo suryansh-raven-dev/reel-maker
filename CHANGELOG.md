@@ -1,5 +1,16 @@
 # Changes
 
+## 1.5.0
+
+- A cinematic look, `"look": "cinematic"`: soft glow, darkened edges, film grain, a warm
+  grade and floating dust or petals. `effects` tunes or switches off each part.
+- Camera moves you aim: `camera` says where on the picture a scene starts and ends
+  ("start on the face, pull back to the whole painting").
+- Serif and Sanskrit type, included: Judson and Tiro Devanagari Sanskrit (`"type":
+  "serif"`). Words on screen keep their line breaks, for verses.
+- A `dissolve` transition with a soft light, and `transitionSeconds` on any scene.
+- The check proves the look is in the picture and the typefaces were used.
+
 ## 1.4.0
 
 - The music search reaches more music. Composed tracks are listed before sound effects
