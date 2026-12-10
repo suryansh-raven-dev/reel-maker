@@ -55,7 +55,7 @@ apps it depends on what each app's sandbox allows, and Gemini's is the most limi
 13. [When something goes wrong](#when-something-goes-wrong)
 14. [What people use it for](#what-people-use-it-for)
 15. [What it cannot do yet](#what-it-cannot-do-yet)
-16. [Credit and licence](#credit-and-licence)
+16. [Licence](#licence)
 
 ## Features
 
