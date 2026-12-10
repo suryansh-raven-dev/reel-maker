@@ -8,7 +8,8 @@ Python + Pillow + an ffmpeg program, no internet, no account.
       [--files <folder>]  where the dropped files are (default: the plan's folder);
                           a plan may only name files inside it
 
-A plan is JSON. Every field but "scenes" is optional:
+A plan is JSON. Every field but "scenes" is optional (with no "shape", the video takes
+the shape nearest to its first clip or picture, so nothing is cut off by default):
   { "shape": "9:16" | "16:9" | "1:1" | "4:5" | "5:4",   "size": "720" | "hd" | "2k",
     "fps": 24 | 30 | 60,   "accent": "#ffd23f",   "font": "a .ttf the user dropped",
     "music": { "file": "song.mp3", "volume": 0.25 },   "voice": { "file": "voice.m4a" },
@@ -22,7 +23,7 @@ A plan is JSON. Every field but "scenes" is optional:
 Transitions (into a scene): cut, fade, dissolve, slide-left, slide-right, slide-up, slide-down,
 wipe, zoom, blur, iris, flash.
 """
-import json, os, re, shutil, subprocess, sys, tempfile
+import json, math, os, re, shutil, subprocess, sys, tempfile
 
 SHAPES = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5), "5:4": (5, 4)}
 SIZES = {"720": 720, "hd": 1080, "2k": 1440}
@@ -218,7 +219,7 @@ def problems(plan, base, root):
             out.append("words in an Indian script cannot be drawn correctly here (this Pillow cannot join the letters); use Roman letters, and tell the user why")
         elif not plan.get("font") and not (DEVANAGARI.search(words) and pick_font("\u0915")):
             out.append('no typeface for these letters here; ask the user to drop a .ttf for the script and name it in "font"')
-    if plan.get("shape", "9:16") not in SHAPES:
+    if plan.get("shape") is not None and plan["shape"] not in SHAPES:
         out.append('shape: use one of ' + ", ".join(SHAPES))
     if str(plan.get("size", "hd")) not in SIZES:
         out.append('size: use one of ' + ", ".join(SIZES))
@@ -241,6 +242,18 @@ def problems(plan, base, root):
                 out.append(f"{at}: web addresses are not allowed; use a dropped file")
             elif not inside(root, base, s["file"]):
                 out.append(f'{at}: "{s["file"]}" was not found among the dropped files')
+            elif not str(s["file"]).lower().endswith(IMAGES) and ("from" in s or "to" in s):
+                try:
+                    a, b, length = float(s.get("from", 0)), s.get("to"), probe(inside(root, base, s["file"]))["seconds"]
+                    b = None if b is None else float(b)
+                    if a < 0 or (b is not None and b <= a):
+                        out.append(f'{at}: "to" must be later than "from", and "from" cannot be below 0')
+                    elif length and a >= length:
+                        out.append(f'{at}: "from" is {a} s but the clip is only {length} s long')
+                    elif length and b is not None and b > length + 0.5:
+                        out.append(f'{at}: "to" is {b} s but the clip is only {length} s long')
+                except (TypeError, ValueError):
+                    out.append(f'{at}: "from" and "to" are numbers of seconds')
         else:
             out.append(f'{at}: needs "file" (a video or picture) or "card" (words on a colour)')
         if s.get("transition", "cut") not in XFADE:
@@ -255,8 +268,21 @@ def problems(plan, base, root):
     return out
 
 
-def frame_of(plan):
-    w, h = SHAPES[plan.get("shape", "9:16")]
+def shape_of(plan, base):
+    """The plan's shape; when it names none, the shape nearest to its first clip or picture."""
+    if plan.get("shape") in SHAPES:
+        return plan["shape"]
+    for s in plan.get("scenes") or []:
+        if isinstance(s, dict) and s.get("file"):
+            info = probe(os.path.abspath(os.path.join(base, str(s["file"]))))
+            if info["width"] and info["height"]:
+                ratio = info["width"] / info["height"]
+                return min(SHAPES, key=lambda k: abs(math.log(ratio * SHAPES[k][1] / SHAPES[k][0])))
+    return "9:16"
+
+
+def frame_of(plan, base="."):
+    w, h = SHAPES[shape_of(plan, base)]
     short = SIZES[str(plan.get("size", "hd"))]
     even = lambda n: int(round(n / 2) * 2)
     return (short, even(short * h / w)) if w <= h else (even(short * w / h), short)
@@ -280,9 +306,18 @@ def render_scene(i, s, plan, base, work, W, H, F):
             n = max(1, int(round(dur * F)))
             inputs += ["-loop", "1", "-framerate", f"{F}", "-t", f"{dur}", "-i", path]
             motion = s.get("motion", "zoom-in")
+            s_fit_contain = s.get("fit", "fill") == "contain"
             z = {"zoom-in": f"1+0.14*on/{n}", "zoom-out": f"1.14-0.14*on/{n}"}.get(motion, "1.14")
+            if s_fit_contain:  # nothing may be cut off, so the whole picture stays in the frame
+                z = "1"
             x = {"pan-left": f"(iw-iw/zoom)*(1-on/{n})", "pan-right": f"(iw-iw/zoom)*on/{n}"}.get(motion, "(iw-iw/zoom)/2")
-            chain = (f"[0:v]scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
+            big = f"scale={W * 2}:{H * 2}:force_original_aspect_ratio"
+            if s.get("fit", "fill") == "contain":  # the whole picture, on a blurred copy of itself
+                fitted = (f"[0:v]split[x][y];[x]{big}=increase,crop={W * 2}:{H * 2},boxblur=40:4,eq=brightness=-0.12[bg];"
+                          f"[y]{big}=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,")
+            else:
+                fitted = f"[0:v]{big}=increase,crop={W * 2}:{H * 2},"
+            chain = (f"{fitted}"
                      f"zoompan=z='{z}':x='{x}':y='(ih-ih/zoom)/2':d=1:s={W}x{H}:fps={F},format=yuv420p[v0]")
         else:
             start = max(0.0, float(s.get("from", 0)))
@@ -329,7 +364,7 @@ def render_scene(i, s, plan, base, work, W, H, F):
 
 
 def make(plan, base, out):
-    W, H = frame_of(plan)
+    W, H = frame_of(plan, base)
     F = int(plan.get("fps", 30))
     work = tempfile.mkdtemp(prefix="chat-video-")
     try:

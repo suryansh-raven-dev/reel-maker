@@ -52,14 +52,22 @@ export async function launch({ port, profile, headless = false, url = "about:bla
     ...(process.platform === "linux" ? ["--disable-dev-shm-usage"] : []),
     url,
   ];
-  const child = spawn(findBrowser(), args, { detached, stdio: "ignore" });
-  if (detached) child.unref();
-  for (let i = 0; i < 100; i++) {
-    if (await alive(port)) return child;
-    await sleep(150);
+  // A busy machine now and then starts a browser that dies or never answers; a fresh start
+  // almost always works, so try three times before giving up.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const child = spawn(findBrowser(), args, { detached, stdio: "ignore" });
+    let gone = false;
+    child.once("exit", () => (gone = true));
+    child.once("error", () => (gone = true));
+    if (detached) child.unref();
+    for (let i = 0; i < 100 && !gone; i++) {
+      if (await alive(port)) return child;
+      await sleep(150);
+    }
+    if (!gone) child.kill();
+    await sleep(500 * attempt);
   }
-  child.kill();
-  throw new Error("The browser did not open its debugging port.");
+  throw new Error("The browser did not open its debugging port (tried three times).");
 }
 
 const CALL_TIMEOUT_MS = 90000;
