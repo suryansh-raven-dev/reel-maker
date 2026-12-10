@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Makes a vertical reel (YouTube Shorts, Instagram Reels) from a reel file:
+// Makes a reel (YouTube Shorts, Instagram Reels, feed and wide video) from a reel file:
 // voice-over, pictures and clips in motion, transitions, captions, then a check.
 //   node make.mjs <reel.json> --plan                 what the reel is short of; makes nothing
-//   node make.mjs <reel.json> [--out <file.mp4>] [--work <dir>] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr]
+//   node make.mjs <reel.json> [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr]
 //   node make.mjs --voices                            the voices this computer can use
 //   node make.mjs <reel.json> --clean                 delete the work folder
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, createReadStream } from "node:fs";
@@ -13,7 +13,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs } from "./lib/cdp.mjs";
-import { SIZES, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, specProblems, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, specProblems, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,13 +31,13 @@ if (args.voices) {
 }
 
 const specPath = args._[0];
-if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--out <file.mp4>] [--work <dir>] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --clean", 2);
+if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --clean", 2);
 if (!existsSync(specPath)) die(`No reel file at ${specPath}`, 2);
 let spec;
 try { spec = JSON.parse(readFileSync(specPath, "utf8")); } catch (e) { die(`${specPath} is not valid JSON: ${e.message}`, 2); }
 const base = dirname(resolve(specPath));
 const name = basename(specPath).replace(/\.json$/i, "");
-for (const k of ["size", "range"]) if (args[k]) spec[k] = String(args[k]).toLowerCase();
+for (const k of ["size", "range", "shape"]) if (args[k]) spec[k] = String(args[k]).toLowerCase();
 if (args.fps) spec.fps = Number(args.fps);
 const work = resolve(args.work || join(tmpdir(), `reel-maker-${name}`));
 if (args.clean) { rmSync(work, { recursive: true, force: true }); console.log(`Deleted ${work}`); process.exit(0); }
@@ -46,7 +46,7 @@ const problems = specProblems(spec, base);
 if (problems.length) die(`The reel file is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
 for (const tool of ["ffmpeg", "ffprobe"]) if (!has(tool, "-version")) die(`${tool} is not installed. Install ffmpeg (macOS: brew install ffmpeg; Windows: winget install ffmpeg; Linux: apt install ffmpeg).`);
 
-const size = SIZES[spec.size || "hd"], fps = spec.fps || 30, range = spec.range || "sdr", language = spec.language || "en";
+const size = frameOf(spec), fps = spec.fps || 30, range = spec.range || "sdr", language = spec.language || "en";
 const out = resolve(args.out || join(base, `${name}.mp4`));
 const theme = { background: ["#141a2e", "#3b1d5c"], text: "#ffffff", accent: "#ffd60a", ...(spec.theme || {}) };
 if (!Array.isArray(theme.background)) theme.background = [theme.background, theme.background];
@@ -124,7 +124,7 @@ const asks = report(timeline);
 // Pictures and clips, made ready: stills resized once, clips cut into frames.
 console.log("\n== pictures and clips");
 const ffq = (argv, opts = {}) => { const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...argv], { stdio: ["ignore", "inherit", "inherit"], ...opts }); if (r.status !== 0) die("ffmpeg could not prepare a picture or clip (see above)."); };
-const cap = Math.round(size.H * 1.3);
+const cap = Math.round(Math.max(size.W, size.H) * 1.3);
 timeline.scenes.forEach((s, i) => {
   const m = media[s.id];
   if (!m) return;
@@ -237,9 +237,20 @@ mkdirSync(dirname(out), { recursive: true });
 step("mix", "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-i", silent, "-filter_complex", chain.join(";"), "-map", `${inputs.filter((x) => x === "-i").length}:v`, "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", total, "-movflags", "+faststart", ...(range === "hdr" ? ["-tag:v", "hvc1"] : []), out]);
 
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
+// Borrowed pictures, clips and music carry their credit (find.mjs records it beside each file).
+const borrowed = [];
+for (const file of [...Object.values(media).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
+  const book = join(dirname(file), "credits.json");
+  if (!existsSync(book)) continue;
+  let entry = null;
+  try { entry = JSON.parse(readFileSync(book, "utf8"))[basename(file)]; } catch { /* an unreadable credits file credits nothing */ }
+  if (entry && !borrowed.some((b) => b.page === entry.page)) borrowed.push(entry);
+}
+const creditLines = borrowed.map((c) => `"${c.title}" by ${c.author}, ${c.licenceName.replace(/ \(.*/, "")}. ${c.page}`);
+if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pictures, clips and music in this reel. Paste them in the post's description.", "", ...creditLines, ...(borrowed.some((c) => c.shareAlike) ? ["", "Some of these are share-alike (CC BY-SA): a reel that uses them is shared under the same licence."] : [])].join("\n") + "\n");
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
-if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, captions: captions.length, asks, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
-console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);
+console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

@@ -52,3 +52,22 @@ jobs:
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/reel-hi.json --size hd --fps 24 --work work-hi --out hi.mp4
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
+      - name: The other four shapes
+        shell: pwsh
+        run: |
+          foreach ($s in "16:9", "1:1", "4:5", "5:4") {
+            node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --shape $s --size hd --fps 30 --work "work-$($s.Replace(':','x'))" --out "shape-$($s.Replace(':','x')).mp4"
+            if ($LASTEXITCODE -ne 0) { throw "shape $s failed" }
+          }
+      - name: Finding media, and a reel that credits it
+        shell: pwsh
+        run: |
+          node reel-maker/scripts/find.mjs "waterfall" --kind image --count 4 --work found
+          if ($LASTEXITCODE -ne 0) { throw "the search found nothing" }
+          node reel-maker/scripts/find.mjs --take found/waterfall-image --pick 1,2,3,4 --out borrowed
+          $f = Get-ChildItem borrowed -Exclude credits.json | Select-Object -First 1
+          if (-not $f) { throw "nothing was taken" }
+          $reel = @{ scenes = @(@{ id = "a"; say = "Water always finds a way."; media = "borrowed/$($f.Name)" }) } | ConvertTo-Json -Depth 5
+          $reel | Set-Content found-reel.json
+          node reel-maker/scripts/make.mjs found-reel.json --work work-f --out found.mp4
+          if (-not (Test-Path found-credits.txt)) { throw "no credits file was written" }

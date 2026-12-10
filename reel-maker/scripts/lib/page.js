@@ -2,7 +2,7 @@
 // Everything it needs comes from /timeline.json; pictures come from /media/.
 const T = await (await fetch("/timeline.json")).json();
 const { W, H, fps } = T;
-const U = W; // lengths are shares of the frame's width
+const U = Math.min(W, H); // lengths are shares of the frame's short side
 const canvas = document.getElementById("c");
 canvas.width = W; canvas.height = H;
 const ctx = canvas.getContext("2d");
@@ -69,7 +69,8 @@ function wrap(g, text, maxW) {
   return rows.map((r) => ({ words: r, width: r.reduce((n, x) => n + x.w, 0) + space * (r.length - 1), space }));
 }
 
-const POS = { top: 0.2, middle: 0.5, bottom: 0.73 };
+// Where words sit, as a share of the height: a tall frame keeps clear of the apps' own buttons.
+const POS = H > W * 1.5 ? { top: 0.2, middle: 0.5, bottom: 0.73 } : H > W ? { top: 0.17, middle: 0.5, bottom: 0.8 } : { top: 0.18, middle: 0.5, bottom: 0.82 };
 
 // The words a scene shows on screen, arriving in the scene's own way.
 function drawText(g, s, t) {

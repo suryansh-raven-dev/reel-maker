@@ -21,7 +21,7 @@ const [num, den] = String(v.avg_frame_rate || "0/1").split("/").map(Number);
 const rate = den ? num / den : 0;
 const seconds = Number(probe.format?.duration || 0);
 
-add("shape", v.width === reel.W && v.height === reel.H, `picture is ${v.width} x ${v.height} (asked: ${reel.W} x ${reel.H}, vertical 9:16)`);
+add("shape", v.width === reel.W && v.height === reel.H, `picture is ${v.width} x ${v.height} (asked: ${reel.frame})`);
 add("shape", Math.abs(rate - reel.fps) < 0.05, `${rate.toFixed(2)} frames a second (asked: ${reel.fps})`);
 if (reel.range === "hdr") {
   add("colour", v.codec_name === "hevc" && /10/.test(v.pix_fmt || ""), `HDR picture is ${v.codec_name}, ${v.pix_fmt} (needs HEVC, 10-bit)`);
@@ -31,7 +31,7 @@ if (reel.range === "hdr") {
   add("colour", v.color_transfer === "bt709", `SDR is marked BT.709 (found: ${v.color_transfer})`);
 }
 add("length", Math.abs(seconds - reel.total / 1000) < 0.35, `${seconds.toFixed(1)} seconds long (planned: ${(reel.total / 1000).toFixed(1)})`);
-add("length", seconds <= LIMITS.shorts, `fits YouTube Shorts (${LIMITS.shorts} seconds at most)${seconds > LIMITS.reels ? `; longer than Instagram's recommended ${LIMITS.reels}` : " and Instagram Reels"}`);
+if (reel.shape === "9:16") add("length", seconds <= LIMITS.shorts, `fits YouTube Shorts (${LIMITS.shorts} seconds at most)${seconds > LIMITS.reels ? `; longer than Instagram's recommended ${LIMITS.reels}` : " and Instagram Reels"}`);
 const voiced = reel.scenes.filter((s) => s.say);
 add("sound", !!a && a.codec_name === "aac", a ? `sound is ${a.codec_name}, ${a.sample_rate} Hz` : "no sound track");
 if (voiced.length) {
@@ -45,6 +45,7 @@ if (voiced.length) {
     add("captions", reel.captionFit > 0 && reel.captionFit <= 0.9, `widest caption takes ${(reel.captionFit * 100).toFixed(0)}% of the frame's width (90% at most)`);
   }
 }
+if (reel.credits?.files) add("credits", !!reel.credits.written && existsSync(reel.credits.written), `${reel.credits.files} borrowed file${reel.credits.files === 1 ? "" : "s"} credited in a credits file (${reel.credits.needed} require the credit to be shown)`);
 add("scenes", reel.scenes.every((s) => s.dur >= 1200), `no scene is shorter than 1.2 seconds (shortest: ${(Math.min(...reel.scenes.map((s) => s.dur)) / 1000).toFixed(1)})`);
 add("file", statSync(reel.out).size > 20000, `file is ${(statSync(reel.out).size / 1048576).toFixed(1)} MB`);
 
