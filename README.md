@@ -291,11 +291,4 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 
 ## Credit and licence
 
-The idea draws on two projects, with no code taken from either:
-[real-maker](https://github.com/sijo-lst/real-maker) (word-timed captions, a blurred
-fill for wide footage, post text beside the video) and
-[AI-Reel-Generator](https://github.com/nivanguneaishwarya/AI-Reel-Generator) (pictures
-plus text become a narrated reel). The engine is shared with
-[Product Studio](https://github.com/suryansh-raven-dev/product-studio).
-
 MIT licence. See [SECURITY.md](SECURITY.md) for what the skill does on your computer.
