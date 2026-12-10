@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs, findBrowser } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath, SAFE_ZONES } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -151,6 +151,21 @@ for (const s of spec.scenes) {
   if (s.clipSound && !/audio/.test(spawnSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout || "")) die(`Scene "${s.id}": clipSound keeps the clip's own sound, but ${s.media} has no sound.`);
 }
 
+// A split scene's second picture or clip.
+const media2 = {};
+for (const s of spec.scenes) {
+  if (!s.split || !s.media) continue;
+  const file = mediaPath(s.split.media, base), info = probe(file);
+  if (!info?.width) die(`Scene "${s.id}": ${s.split.media} could not be read as a picture or a video.`);
+  media2[s.id] = { kind: kindOf(file), source: file, start: Number(s.split.mediaStart || 0), ...info };
+}
+// The motion graphics a scene carries, in words, for the plan.
+const some = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const graphicsOf = (s) => {
+  const list = [s.callouts.length ? some(s.callouts.length, "callout") : null, s.lowerThird ? "a lower third" : null, s.step ? `step ${s.step.n}${s.step.of ? ` of ${s.step.of}` : ""}` : null, s.stat ? "a counting number" : null, s.quote ? "a quote" : null, s.cta ? `a ${s.cta.kind} button` : null, s.icons.length ? some(s.icons.length, "icon") : null, s.split ? `a second picture (${s.split.layout})` : null].filter(Boolean);
+  return list.length ? `, with ${list.join(", ")}` : "";
+};
+
 const report = (timeline) => {
   let { ask, note } = shortfalls(spec, timeline, media);
   // One scene alone is short by design.
@@ -184,7 +199,7 @@ if (args.plan) {
   const timeline = buildTimeline(spec, null);
   if (brandFrom) console.log(`Brand: ${brandFrom}`);
   console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${LANGUAGES[language]} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
-  for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${media[s.id]?.waiting ? "a picture still to be made" : media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}`);
+  for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${s.opener ? "your logo and name" : media[s.id]?.waiting ? "a picture still to be made" : media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}${graphicsOf(s)}`);
   const waiting = spec.scenes.filter((s) => s.art && s.media && !existsSync(mediaPath(s.media, base)));
   if (waiting.length) console.log(`ASK THE USER: ${waiting.length} picture${waiting.length === 1 ? " is" : "s are"} still to be made from the prompts sheet (${waiting.map((s) => s.id).join(", ")}). Write it with --prompts, give it to them, and wait for the pictures.`);
   const n = report(timeline) + (waiting.length ? 1 : 0);
@@ -329,6 +344,18 @@ timeline.scenes.forEach((s, i) => {
   if (!m) return;
   const tag = String(i + 1).padStart(2, "0");
   const scale = `scale='min(${cap},iw)':'min(${cap},ih)':force_original_aspect_ratio=decrease:flags=lanczos`;
+  const m2 = s.split ? media2[s.id] : null;
+  if (m2?.kind === "image") {
+    ffq(["-i", m2.source, "-frames:v", "1", "-vf", scale, "-q:v", "2", join(work, "media", `${tag}b.jpg`)]);
+    s.split.media = { kind: "image", file: `${tag}b.jpg` };
+  } else if (m2) {
+    const dir = join(work, "media", `${tag}b`);
+    rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
+    ffq(["-ss", String(m2.start), "-i", m2.source, "-t", ((s.dur + Math.max(TRANSITION_MS, timeline.scenes[i + 1]?.transitionMs || 0) + 200) / 1000).toFixed(3), "-an", "-vf", `fps=${fps},${scale}`, "-q:v", "3", join(dir, "%05d.jpg")]);
+    const n = readdirSync(dir).length;
+    if (!n) die(`Scene "${s.id}": no frames could be read from ${basename(m2.source)}.`);
+    s.split.media = { kind: "video", dir: `${tag}b`, frames: n };
+  }
   if (m.kind === "image") {
     ffq(["-i", m.source, "-frames:v", "1", "-vf", scale, "-q:v", "2", join(work, "media", `${tag}.jpg`)]);
     s.media = { kind: "image", file: `${tag}.jpg` };
@@ -354,7 +381,7 @@ let logoFile = null;
 if (spec.logo) { ffq(["-i", mediaPath(spec.logo, base), "-frames:v", "1", "-vf", "scale='min(800,iw)':-2:flags=lanczos", join(work, "media", "logo.png")]); logoFile = "logo.png"; }
 const marked = spec.watermark !== false && (logoFile || spec.handle);
 const brand = { logo: logoFile, handle: spec.handle || null, watermark: marked ? { position: "top-left", opacity: 0.9, ...(spec.watermark || {}) } : null };
-const page = { W: size.W, H: size.H, fps, total: timeline.total, theme, brand, cover: spec.cover?.text ? spec.cover : null, effects: look.effects, type: look.type, fonts: FONTS, captions: captionSet, progress: !!spec.progress, scenes: timeline.scenes, captionList: captions };
+const page = { W: size.W, H: size.H, fps, total: timeline.total, theme, brand, cover: spec.cover?.text ? spec.cover : null, effects: look.effects, type: look.type, fonts: FONTS, captions: captionSet, progress: !!spec.progress, safe: SAFE_ZONES, scenes: timeline.scenes, captionList: captions };
 const server = createServer((req, res) => {
   const path = decodeURIComponent(req.url.split("?")[0]);
   if (path === "/") return res.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script type="module" src="/page.js"></script>');
@@ -386,14 +413,23 @@ const shown = spec.scenes.map((s) => `${s.say || ""} ${s.text || ""}`).join(" ")
 for (const script of Object.values(SCRIPTS).filter((sc) => sc === SCRIPTS[language] || sc.test.test(shown))) {
   if (!(await cdp.evaluate(`window.scriptOk(${JSON.stringify(script.sample[0])}, ${JSON.stringify(script.sample[1])})`))) { await shutdown(cdp, child, profile); die(`This computer has no typeface for ${script.name}, so those words would show as empty boxes. Install one (Linux: apt install fonts-noto-core; or download Noto Sans ${script.name}) and run again.`); }
 }
+// An emoji needs a typeface that has it, as any script does.
+for (const e of new Set(timeline.scenes.flatMap((sc) => sc.icons.map((o) => o.emoji).filter(Boolean)))) {
+  if (!(await cdp.evaluate(`window.emojiOk(${JSON.stringify(e)})`))) { await shutdown(cdp, child, profile); die(`This computer cannot draw the emoji ${e}, so it would show as an empty box. Use one of the built-in icons instead ("icon": "heart", "star", "fire" and others), or install an emoji typeface (Linux: apt install fonts-noto-color-emoji).`); }
+}
 const captionFit = await cdp.evaluate("window.captionFit()");
+// Proof that each motion graphic is on the picture, and that on a vertical reel nothing
+// sits where the apps draw their own buttons.
+const graphicsProof = timeline.scenes.some((sc) => graphicsOf(sc)) ? await cdp.evaluate("window.graphicsProof()", { awaitPromise: true }) : [];
+const safeProof = size.shape === "9:16" && spec.safeZones !== false ? await cdp.evaluate("window.safeProof()", { awaitPromise: true }) : null;
 // Proof that the look is in the picture, measured on a frame from the middle of the reel.
 const styled = look.effects.glow > 0 || look.effects.vignette > 0 || look.effects.grain > 0 || look.effects.grade !== "none" || look.effects.particles !== "none";
 const lookProof = styled ? await cdp.evaluate(`window.lookProof(${Math.floor((timeline.total / 2000) * fps)})`, { awaitPromise: true }) : null;
 const typeOk = await cdp.evaluate("window.typeOk()");
 // Proof that the channel's mark is on the picture, measured the same way.
-const markAt = timeline.scenes.find((s) => !s.endCard) ? Math.floor((timeline.scenes[0].dur / 2000) * fps) : 0;
-const markProof = brand.watermark && !timeline.scenes[0].endCard ? await cdp.evaluate(`window.markProof(${markAt})`, { awaitPromise: true }) : null;
+const firstReal = timeline.scenes.find((s) => !s.opener && !s.endCard) || timeline.scenes[0];
+const markAt = Math.floor(((firstReal.start + firstReal.dur / 2) / 1000) * fps);
+const markProof = brand.watermark && !firstReal.endCard && !firstReal.opener ? await cdp.evaluate(`window.markProof(${markAt})`, { awaitPromise: true }) : null;
 
 const silent = join(work, "picture.mp4");
 const input = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -416,7 +452,7 @@ if (look.effects.grain > 0) { const cap = Math.round((Math.min(size.W, size.H) >
 const ffmpeg = spawn("ffmpeg", [...input, ...encode, "-r", String(fps), "-movflags", "+faststart", silent], { stdio: ["pipe", "inherit", "inherit"], cwd: work });
 const done = once(ffmpeg, "close");
 let cover = null;
-const coverAt = Math.min(frames - 1, Math.round(fps * Math.min(1.6, timeline.scenes[0].dur / 1000 * 0.75)));
+const coverAt = Math.min(frames - 1, Math.round(fps * (firstReal.start / 1000 + Math.min(1.6, firstReal.dur / 1000 * 0.75))));
 for (let i = 0; i < frames; i++) {
   const url = await cdp.evaluate(`render(${i})`);
   const jpg = Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
@@ -497,7 +533,7 @@ step("mix", "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-i", silent, "-fi
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
 // Borrowed pictures, clips and music carry their credit (find.mjs records it beside each file).
 const borrowed = [];
-for (const file of [...Object.values(media).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
+for (const file of [...Object.values(media).map((m) => m.source), ...Object.values(media2).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
   const book = join(dirname(file), "credits.json");
   if (!existsSync(book)) continue;
   let entry = null;
@@ -509,6 +545,6 @@ if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pic
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
 if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, graphics: { proof: graphicsProof, callouts: timeline.scenes.reduce((k, x) => k + x.callouts.length, 0), icons: timeline.scenes.reduce((k, x) => k + x.icons.length, 0), opener: timeline.scenes.find((x) => x.opener)?.dur || 0 }, safe: safeProof ? { ...safeProof, zones: SAFE_ZONES } : null, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, opener: s.opener, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
 console.log(`\n${spec.draft ? "Draft (small and quick, to look at; not for posting)" : args.scene ? "One scene" : "Reel"}: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

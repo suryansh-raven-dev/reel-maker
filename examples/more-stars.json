@@ -1,0 +1,33 @@
+{
+  "title": "See More Stars",
+  "language": "en",
+  "brand": false,
+  "logo": "media/logo.png",
+  "handle": "@lookupclub",
+  "opener": true,
+  "endCard": { "text": "Follow for more night skies", "cta": "follow" },
+  "theme": { "accent": "#f2b84b" },
+  "captions": { "style": "karaoke", "position": "bottom" },
+  "music": { "file": "media/music.mp3", "volume": 0.14 },
+  "cover": { "text": "3 steps to\n*more stars*", "scene": "hook" },
+  "scenes": [
+    { "id": "hook", "text": "3 steps to see *more stars*", "say": "Three steps to see more stars tonight.", "media": "media/night-sky.jpg", "motion": "zoom-in",
+      "icons": [{ "icon": "sparkle", "on": "stars", "x": 0.74, "y": 0.4 }, { "icon": "star", "on": "tonight", "x": 0.26, "y": 0.47, "size": 0.1 }] },
+    { "id": "number", "say": "Eighty percent of North Americans cannot see the Milky Way from home.", "media": "media/aurora.jpg",
+      "stat": { "value": 80, "suffix": "%", "label": "of North Americans cannot see the Milky Way from home", "of": 100 } },
+    { "id": "dark", "step": { "n": 1, "of": 3 }, "text": "Leave the city lights", "say": "First, get away from the city lights.", "media": "media/dunes.jpg", "motion": "pan-right", "transition": "slide-left" },
+    { "id": "eyes", "step": { "n": 2, "of": 3 }, "text": "Give your eyes 20 minutes", "say": "Second, give your eyes twenty minutes in the dark.", "media": "media/lake.jpg", "motion": "zoom-out", "transition": "slide-left",
+      "icons": [{ "icon": "clock", "on": "twenty", "x": 0.5, "y": 0.48, "size": 0.16 }] },
+    { "id": "find", "step": { "n": 3, "of": 3 }, "text": "Find the Milky Way", "say": "Third, look for the pale band of the Milky Way.", "media": "media/night-sky.jpg", "motion": "drift", "transition": "slide-left",
+      "callouts": [{ "shape": "circle", "x": 0.43, "y": 0.45, "size": 0.15, "label": "Milky Way", "on": "band" }, { "shape": "arrow", "x": 0.52, "y": 0.66, "from": "right", "label": "Darkest sky", "on": "Milky" }] },
+    { "id": "place", "say": "This is Lofoten, in Norway, far from any big city.", "media": "media/aurora-shore.jpg", "motion": "pan-left",
+      "lowerThird": { "title": "Lofoten, Norway", "subtitle": "68° north, inside the Arctic Circle" } },
+    { "id": "two", "text": "Two skies worth the trip", "say": "Two skies worth the trip: the aurora, and the Milky Way.", "media": "media/aurora.jpg",
+      "split": { "media": "media/night-sky.jpg", "labels": ["Aurora", "Milky Way"] } },
+    { "id": "words", "say": "Stephen Hawking put it best.", "hold": 2.2, "media": "media/lake.jpg", "motion": "zoom-in",
+      "quote": { "text": "Look up at the stars and not down at your feet.", "by": "Stephen Hawking" } },
+    { "id": "ask", "say": "Save this for your next clear night.", "media": "media/aurora-shore.jpg", "motion": "zoom-out", "cta": "save",
+      "split": { "media": "media/night-sky.jpg", "layout": "pip", "corner": "top-right" } }
+  ],
+  "post": { "title": "3 steps to see more stars", "caption": "Leave the lights, wait twenty minutes, and look for the pale band.", "hashtags": ["nightsky", "stargazing", "shorts"] }
+}

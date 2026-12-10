@@ -46,8 +46,20 @@ export const BUILT_IN_SOUNDS = ["bell", "drone"];
 export const HOLD_MAX = 8;
 export const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 export const SPEED_RANGE = [0.25, 4];
+// Motion graphics a scene may carry, each drawn in step with the scene's own clock.
+export const CALLOUT_SHAPES = ["circle", "arrow", "box"];
+export const ARROW_FROM = ["left", "right", "top", "bottom"];
+export const CTA_KINDS = { follow: "Follow", subscribe: "Subscribe", like: "Like", share: "Share", save: "Save", comment: "Comment" };
+export const ICONS = ["heart", "star", "check", "cross", "fire", "bulb", "bolt", "clock", "pin", "bell", "thumb", "sparkle", "up", "down", "question", "exclaim"];
+export const SPLIT_LAYOUTS = ["stack", "side", "pip"];
+export const GRAPHICS = { callouts: "callout", lowerThird: "lower third", step: "step number", stat: "counting number", quote: "quote card", cta: "call to action", icons: "icon", split: "split screen" };
+// Where the apps draw their own buttons and words over a vertical video, as shares of the
+// frame. The apps publish no figures for ordinary posts; these are the margins most
+// published measurements agree on (about 130 px at the top, 320 px at the bottom and
+// 120 px beside the buttons, on a 1080 x 1920 frame). Meta's figures for adverts are wider.
+export const SAFE_ZONES = { top: 0.07, bottom: 0.17, left: 0.05, right: 0.11, rightFrom: 0.5 };
 // What a brand file may set for every reel of a channel. A reel file's own value wins.
-export const BRAND_KEYS = ["theme", "captions", "look", "effects", "type", "voice", "rate", "pitch", "language", "music", "hold", "speakers", "logo", "handle", "watermark", "endCard", "size", "shape", "shapes", "fps", "progress", "pronounce", "respell", "offline"];
+export const BRAND_KEYS = ["theme", "captions", "look", "effects", "type", "voice", "rate", "pitch", "language", "music", "hold", "speakers", "logo", "handle", "watermark", "endCard", "size", "shape", "shapes", "fps", "progress", "pronounce", "respell", "offline", "opener", "safeZones"];
 export function withBrand(spec, brand) {
   const out = { ...spec };
   const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -76,6 +88,10 @@ export function stressOf(str) {
   }).join("")).join("\n");
   return { clean, marks };
 }
+// Which word of what is said a graphic waits for ("on": "summit"): the first word that
+// matches once capitals and the punctuation around it are set aside. -1 when it is not said.
+const bare = (w) => String(w).toLowerCase().replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, "");
+export const wordIndex = (say, word) => (bare(word) ? stressOf(say).clean.trim().split(/\s+/).findIndex((w) => bare(w) === bare(word)) : -1);
 // Readies a checked reel file for making: stress marks are taken out of the words, and
 // the brand's end card becomes the last scene.
 export function prepare(spec) {
@@ -84,7 +100,9 @@ export function prepare(spec) {
     if (s.text) { const r = stressOf(s.text); s.text = r.clean; s.textStress = r.marks; }
   }
   if (spec.cover?.text) { const r = stressOf(spec.cover.text); spec.cover = { ...spec.cover, text: r.clean, stress: r.marks }; }
-  if (spec.endCard && !spec.scenes.some((s) => s.endCard)) spec.scenes.push({ id: "end-card", text: spec.endCard.text || "Follow for more", textPosition: "middle", seconds: spec.endCard.seconds || 2.8, endCard: true, ...(spec.endCard.transition ? { transition: spec.endCard.transition } : {}) });
+  if (spec.endCard && !spec.scenes.some((s) => s.endCard)) spec.scenes.push({ id: "end-card", text: spec.endCard.text || "Follow for more", textPosition: "middle", seconds: spec.endCard.seconds || (spec.endCard.cta ? 3.4 : 2.8), endCard: true, ...(spec.endCard.cta ? { cta: spec.endCard.cta } : {}), ...(spec.endCard.transition ? { transition: spec.endCard.transition } : {}) });
+  // The opener: the channel's logo and name, animated, before the first scene.
+  if (spec.opener && !spec.scenes.some((s) => s.opener)) spec.scenes.unshift({ id: "opener", opener: true, openerText: (spec.opener === true ? "" : spec.opener.text) || "", seconds: (spec.opener === true ? 0 : spec.opener.seconds) || 1.6 });
   return spec;
 }
 const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
@@ -164,6 +182,25 @@ export function specProblems(spec, base, { pending = false } = {}) {
   one("captions.position", spec.captions?.position, POSITIONS);
   one("look", spec.look, Object.keys(LOOKS));
   one("type", spec.type, TYPES);
+  const share = (v) => typeof v === "number" && v >= 0 && v <= 1;
+  // When a graphic arrives: "at" seconds into its scene, or "on" a word as it is spoken.
+  const whenProblem = (tag, x, s) => {
+    if (x.at !== undefined && !(typeof x.at === "number" && x.at >= 0)) out.push(`${tag}: "at" is seconds into the scene`);
+    if (x.on !== undefined) {
+      if (typeof x.on !== "string" || !x.on.trim()) out.push(`${tag}: "on" is a word from the scene's "say"; the graphic arrives as that word is spoken`);
+      else if (!s || !s.say || wordIndex(s.say, x.on) < 0) out.push(`${tag}: "on": "${x.on}" is not a word in this scene's "say"`);
+      if (x.at !== undefined) out.push(`${tag}: give "at" (seconds) or "on" (a spoken word), not both`);
+    }
+    if (x.seconds !== undefined && !(typeof x.seconds === "number" && x.seconds >= 0.6 && x.seconds <= 30)) out.push(`${tag}: seconds is how long it stays, from 0.6 to 30`);
+  };
+  const ctaProblem = (tag, c, s) => {
+    const kinds = Object.keys(CTA_KINDS);
+    if (typeof c === "string") return one(tag, c, kinds);
+    if (!c || typeof c !== "object") return out.push(`${tag}: one of ${kinds.join(", ")}, or { "kind": "follow", "text": "Follow" }`);
+    if (!kinds.includes(c.kind)) out.push(`${tag}.kind: "${c.kind}" is not one of: ${kinds.join(", ")}`);
+    if (c.text !== undefined && (typeof c.text !== "string" || !c.text.trim() || letters(c.text) > 24)) out.push(`${tag}.text is the word on the button, 24 characters at most`);
+    whenProblem(tag, c, s);
+  };
   const fileProblem = (label, value, types, what) => {
     if (typeof value !== "string" || /^[a-z]+:\/\//i.test(value)) return out.push(`${label} is ${what} on this computer, not a web address`);
     const file = mediaPath(value, base);
@@ -185,8 +222,19 @@ export function specProblems(spec, base, { pending = false } = {}) {
       if (e.text !== undefined && (typeof e.text !== "string" || e.text.split("\n").length > 3 || e.text.split("\n").some((l) => letters(l) > 40))) out.push("endCard.text: 3 lines at most, each under 40 characters");
       if (e.seconds !== undefined && !(typeof e.seconds === "number" && e.seconds >= 1.5 && e.seconds <= 8)) out.push("endCard.seconds is from 1.5 to 8");
       one("endCard.transition", e.transition, TRANSITIONS);
+      if (e.cta !== undefined) ctaProblem("endCard.cta", e.cta, null);
     }
   }
+  if (spec.opener !== undefined && spec.opener !== false) {
+    const o = spec.opener;
+    if (o !== true && (!o || typeof o !== "object")) out.push('opener: true, or { "seconds": 1.6, "text": "Quiet Mornings" }, or false for none');
+    else if (o !== true) {
+      if (o.seconds !== undefined && !(typeof o.seconds === "number" && o.seconds >= 1 && o.seconds <= 4)) out.push("opener.seconds is from 1 to 4: a viewer decides in two seconds, so keep it short");
+      if (o.text !== undefined && (typeof o.text !== "string" || letters(o.text) > 30)) out.push("opener.text is your channel's name or line, 30 characters at most");
+    }
+    if (!spec.logo && !spec.handle && !(o && o.text)) out.push('opener needs something to show: a "logo", a "handle", or its own "text"');
+  }
+  if (spec.safeZones !== undefined && typeof spec.safeZones !== "boolean") out.push("safeZones is true (the default: check that nothing sits under the apps' own buttons) or false");
   if (spec.cover !== undefined) {
     const c = spec.cover;
     if (!c || typeof c !== "object" || typeof c.text !== "string" || !c.text.trim()) out.push('cover: write it as { "text": "3 habits for calmer mornings", "scene": "hook" }');
@@ -223,7 +271,7 @@ export function specProblems(spec, base, { pending = false } = {}) {
     if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
     else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
     ids.add(s.id);
-    if (!s.say && !s.text && !s.voice) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text")`);
+    if (!s.say && !s.text && !s.voice && !s.stat && !s.quote) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text", "stat" or "quote")`);
     if (s.voice !== undefined) {
       // The person's own recording for this scene. Its words ("say") are only for the captions, in any script.
       if (typeof s.voice !== "string" || /^[a-z]+:\/\//i.test(s.voice)) out.push(`${name}: voice is a recording on this computer, such as "voice/verse.m4a"`);
@@ -240,6 +288,93 @@ export function specProblems(spec, base, { pending = false } = {}) {
     } else if (s.lineStarts !== undefined) out.push(`${name}: lineStarts times the captions of your own recording; it needs "voice"`);
     if (s.endCard) { /* made from the brand's end card */ }
     else if (s.id === "end-card" && spec.endCard) out.push(`${name}: the id "end-card" is taken by the end card`);
+    if (s.id === "opener" && spec.opener && !s.opener) out.push(`${name}: the id "opener" is taken by the opener`);
+    // Motion graphics.
+    const textAt = s.text ? s.textPosition || "top" : null, capMiddle = spec.captions?.position === "middle" && (spec.captions?.style || "karaoke") !== "none" && (s.say || s.voice);
+    if (s.callouts !== undefined) {
+      if (!Array.isArray(s.callouts) || !s.callouts.length || s.callouts.length > 4) out.push(`${name}: callouts is a list of 1 to 4: [{ "shape": "circle", "x": 0.6, "y": 0.4, "label": "The summit" }]`);
+      else s.callouts.forEach((c, k) => {
+        const tag = `${name} callout ${k + 1}`;
+        if (!c || typeof c !== "object") return out.push(`${tag}: write it as { "shape": "circle", "x": 0.6, "y": 0.4 }`);
+        one(`${tag} shape`, c.shape ?? "missing", CALLOUT_SHAPES);
+        if (!share(c.x) || !share(c.y)) out.push(`${tag}: x and y say where on the picture it points, as shares from 0 to 1 (0.5, 0.5 is the middle)`);
+        if (c.size !== undefined && !(typeof c.size === "number" && c.size >= 0.04 && c.size <= 0.9)) out.push(`${tag}: size is a share of the picture's width, from 0.04 to 0.9`);
+        for (const d of ["w", "h"]) if (c[d] !== undefined && !(c.shape === "box" && typeof c[d] === "number" && c[d] >= 0.04 && c[d] <= 1)) out.push(`${tag}: ${d} is a box's ${d === "w" ? "width" : "height"}, a share of the picture from 0.04 to 1`);
+        if (c.from !== undefined && (c.shape !== "arrow" || !ARROW_FROM.includes(c.from))) out.push(`${tag}: from is the side an arrow comes from: ${ARROW_FROM.join(", ")}`);
+        if (c.label !== undefined && (typeof c.label !== "string" || letters(c.label) > 30)) out.push(`${tag}: label is a few words, 30 characters at most`);
+        whenProblem(tag, c, s);
+      });
+      if (s.split && (s.split.layout || "stack") !== "pip") out.push(`${name}: callouts point at one picture; a scene split in two has none (a small picture in a corner, "layout": "pip", may have them)`);
+    }
+    if (s.lowerThird !== undefined) {
+      const l = s.lowerThird;
+      if (!l || typeof l !== "object" || typeof l.title !== "string" || !l.title.trim() || letters(l.title) > 32) out.push(`${name}: lowerThird is a name strap: { "title": "Asha Rao", "subtitle": "Mountain guide" }, the title 32 characters at most`);
+      else { if (l.subtitle !== undefined && (typeof l.subtitle !== "string" || letters(l.subtitle) > 40)) out.push(`${name}: lowerThird.subtitle is 40 characters at most`); whenProblem(`${name} lowerThird`, l, s); }
+      if (textAt === "bottom") out.push(`${name}: a lower third sits where the words on screen are ("textPosition": "bottom"); move the words up`);
+    }
+    if (s.step !== undefined) {
+      const st = typeof s.step === "number" ? { n: s.step } : s.step;
+      const whole = (v) => Number.isInteger(v) && v >= 1;
+      if (!st || typeof st !== "object" || !whole(st.n) || st.n > 99) out.push(`${name}: step is the step's number, 1 to 99, or { "n": 2, "of": 5 }`);
+      else if (st.of !== undefined && !(whole(st.of) && st.of >= st.n && st.of <= 12)) out.push(`${name}: step.of is how many steps there are, from the step's own number up to 12`);
+    }
+    if (s.stat !== undefined) {
+      const st = s.stat, num = (v) => typeof v === "number" && Number.isFinite(v);
+      if (!st || typeof st !== "object" || !num(st.value)) out.push(`${name}: stat is a number that counts up: { "value": 72, "suffix": "%", "label": "skip breakfast" }`);
+      else {
+        if (st.from !== undefined && !num(st.from)) out.push(`${name}: stat.from is the number it counts from (0 when left out)`);
+        for (const k of ["prefix", "suffix"]) if (st[k] !== undefined && (typeof st[k] !== "string" || letters(st[k]) > 6)) out.push(`${name}: stat.${k} is a sign or unit beside the number, 6 characters at most`);
+        if (st.decimals !== undefined && !(Number.isInteger(st.decimals) && st.decimals >= 0 && st.decimals <= 3)) out.push(`${name}: stat.decimals is 0 to 3`);
+        if (st.label !== undefined && (typeof st.label !== "string" || letters(st.label) > 60)) out.push(`${name}: stat.label says what the number is, in 60 characters at most`);
+        if (st.of !== undefined && !(num(st.of) && st.of > 0)) out.push(`${name}: stat.of is what the number is out of (100 for a percentage); a bar then fills to that share`);
+      }
+    }
+    if (s.quote !== undefined) {
+      const q = s.quote;
+      if (!q || typeof q !== "object" || typeof q.text !== "string" || !q.text.trim() || letters(q.text) > 220) out.push(`${name}: quote is { "text": "...", "by": "Seneca" }, the words 220 characters at most`);
+      else if (q.by !== undefined && (typeof q.by !== "string" || letters(q.by) > 40)) out.push(`${name}: quote.by is who said it, 40 characters at most`);
+    }
+    if (s.stat !== undefined || s.quote !== undefined) {
+      const what = s.stat !== undefined ? "stat" : "quote";
+      if (s.stat !== undefined && s.quote !== undefined) out.push(`${name}: a scene shows a stat or a quote, not both`);
+      if (textAt === "middle") out.push(`${name}: a ${what} sits in the middle of the frame, where this scene's words are; move the words ("textPosition": "top")`);
+      if (capMiddle) out.push(`${name}: a ${what} sits in the middle of the frame, where the captions are; move the captions`);
+      if ((s.lowerThird !== undefined || s.cta !== undefined) && !s.endCard) out.push(`${name}: a ${what} fills the frame; give the ${s.lowerThird !== undefined ? "lower third" : "call to action"} a scene of its own`);
+    }
+    if (s.cta !== undefined && !s.endCard) {
+      ctaProblem(`${name} cta`, s.cta, s);
+      if (textAt === "bottom") out.push(`${name}: the call to action sits where the words on screen are ("textPosition": "bottom"); move the words up`);
+      if (s.lowerThird !== undefined) out.push(`${name}: a lower third and a call to action share one place; give each its own scene`);
+    }
+    if (s.icons !== undefined) {
+      if (!Array.isArray(s.icons) || !s.icons.length || s.icons.length > 5) out.push(`${name}: icons is a list of 1 to 5: [{ "icon": "heart", "on": "love" }]`);
+      else s.icons.forEach((c, k) => {
+        const tag = `${name} icon ${k + 1}`;
+        if (!c || typeof c !== "object") return out.push(`${tag}: write it as { "icon": "star" } or { "emoji": "🔥" }`);
+        if ((c.icon === undefined) === (c.emoji === undefined)) out.push(`${tag}: give "icon" (${ICONS.join(", ")}) or "emoji", one of them`);
+        if (c.icon !== undefined) one(`${tag} icon`, c.icon, ICONS);
+        if (c.emoji !== undefined && (typeof c.emoji !== "string" || !c.emoji.trim() || c.emoji.length > 14 || /[\p{L}\p{N}]/u.test(c.emoji.replace(/[0-9#*]\uFE0F?\u20E3/gu, "")))) out.push(`${tag}: emoji is one emoji`);
+        if ((c.x === undefined) !== (c.y === undefined) || (c.x !== undefined && (!share(c.x) || !share(c.y)))) out.push(`${tag}: x and y place it on the frame, as shares from 0 to 1; leave both out and it finds a free spot`);
+        if (c.size !== undefined && !(typeof c.size === "number" && c.size >= 0.05 && c.size <= 0.4)) out.push(`${tag}: size is a share of the frame's short side, from 0.05 to 0.4`);
+        if (c.color !== undefined && (c.emoji !== undefined || !(c.color === "accent" || /^#[0-9a-f]{6}$/i.test(c.color)))) out.push(`${tag}: color is "accent" or a hex colour such as "#ff3b5c" (an emoji keeps its own colours)`);
+        whenProblem(tag, c, s);
+      });
+    }
+    if (s.split !== undefined) {
+      const sp = s.split;
+      if (!sp || typeof sp !== "object") out.push(`${name}: split is a second picture or clip beside this one: { "media": "after.jpg", "labels": ["Before", "After"] }`);
+      else {
+        if (typeof sp.media !== "string" || /^[a-z]+:\/\//i.test(sp.media)) out.push(`${name}: split.media is a picture or a video on this computer`);
+        else { const file = mediaPath(sp.media, base); if (!existsSync(file) || !statSync(file).isFile()) out.push(`${name}: split.media file not found: ${sp.media}`); else if (!kindOf(file)) out.push(`${name}: split.media: ${sp.media} is not a picture or a video`); }
+        one(`${name} split.layout`, sp.layout, SPLIT_LAYOUTS);
+        one(`${name} split.corner`, sp.corner, CORNERS);
+        if (sp.corner !== undefined && sp.layout !== "pip") out.push(`${name}: split.corner places a small picture ("layout": "pip")`);
+        if (sp.labels !== undefined && !(Array.isArray(sp.labels) && sp.labels.length >= 1 && sp.labels.length <= 2 && sp.labels.every((l) => typeof l === "string" && letters(l) <= 20))) out.push(`${name}: split.labels names the pictures, such as ["Before", "After"], each 20 characters at most`);
+        if (sp.mediaStart !== undefined && !(typeof sp.mediaStart === "number" && sp.mediaStart >= 0)) out.push(`${name}: split.mediaStart is seconds into the second clip`);
+        if (!s.media) out.push(`${name}: a split needs this scene's own picture or video ("media") beside the second one`);
+        if ((sp.layout || "stack") !== "pip" && (s.camera !== undefined || s.fit === "contain")) out.push(`${name}: a scene split in two has no camera move and no "fit": "contain"; each picture fills its half`);
+      }
+    }
     if (s.speaker !== undefined) {
       if (!spec.speakers || !spec.speakers[s.speaker]) out.push(`${name}: speaker "${s.speaker}" is not in "speakers"`);
       if (s.voice) out.push(`${name}: a scene has a speaker (a made voice) or a voice (your recording), not both`);
@@ -394,7 +529,11 @@ export function buildTimeline(spec, narration, beat) {
     const hold = spoken ? Math.round((s.hold ?? spec.hold ?? look.hold) * 1000) : 0;
     // A clip that was given an end, with nothing said, runs for the stretch cut from it.
     const cut = !spoken && !s.seconds && s.mediaEnd !== undefined ? Math.max(1200, Math.round(((s.mediaEnd - (s.mediaStart || 0)) / (s.speed || 1)) * 1000)) : null;
-    const dur = spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || SILENT_MS / 1000) * 1000);
+    // A card with nothing said stays long enough to be read.
+    const card = s.quote ? Math.min(8, Math.max(3.5, words(s.quote.text).length * 0.38 + 1.6)) : s.stat ? 3.6 : SILENT_MS / 1000;
+    // A button needs time to land and be tapped, and a number time to count and be read.
+    const floor = s.cta && !s.endCard ? 3000 : s.stat ? 3000 : 0;
+    const dur = Math.max(floor, spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || card) * 1000));
     return { voiced, spoken, audioMs, hold, dur, pad: 0, transition: i === 0 ? "cut" : s.transition || look.transition };
   });
   pre.forEach((p, i) => {
@@ -421,8 +560,19 @@ export function buildTimeline(spec, narration, beat) {
     }
   }
   let at = 0;
+  const frame = frameOf(spec);
   const scenes = spec.scenes.map((s, i) => {
     const { voiced, spoken, audioMs, hold, dur, transition, transitionMs, pad } = pre[i];
+    // When a graphic arrives and leaves, in milliseconds into its scene: at its "at", or
+    // as its "on" word is spoken; it stays for its "seconds", or to the scene's end.
+    const span = (x, defAt, defSecs, need = 800) => {
+      let a = Math.round((x.at ?? defAt) * 1000);
+      if (x.on) { const k = wordIndex(s.say, x.on), w = voiced?.words?.[k]; a = LEAD_MS + (w ? w.ms : Math.round((Math.max(0, k) / Math.max(1, words(s.say).length)) * audioMs)); }
+      a = Math.max(0, Math.min(a, dur - need));
+      const secs = x.seconds ?? defSecs;
+      return { at: a, end: secs ? Math.min(dur, a + Math.round(secs * 1000)) : dur };
+    };
+    const cta = s.cta ? (typeof s.cta === "string" ? { kind: s.cta } : s.cta) : null, step = s.step ? (typeof s.step === "number" ? { n: s.step } : s.step) : null;
     const scene = {
       id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, beatPad: pad, own: !!s.voice, speaker: s.speaker || null, voiceAt: spoken ? at + LEAD_MS : null,
       say: s.say || "", text: s.text || "", textStress: s.textStress || [], endCard: !!s.endCard, textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
@@ -431,6 +581,15 @@ export function buildTimeline(spec, narration, beat) {
       speed: s.speed || 1, clipSound: s.clipSound ? (s.clipSound === true ? (spoken ? 0.25 : 1) : s.clipSound) : 0,
       words: voiced ? voiced.words.map((w, k) => ({ text: w.text, at: at + LEAD_MS + w.ms, ...(w.br ? { br: true } : {}), ...(s.sayStress?.includes(k) ? { stress: true } : {}) })) : [],
       audio: voiced?.file || null,
+      opener: !!s.opener, openerText: s.openerText || "",
+      callouts: (s.callouts || []).map((c, k) => ({ shape: c.shape, x: c.x, y: c.y, size: c.size ?? null, w: c.w ?? null, h: c.h ?? null, label: c.label || "", from: c.from || null, ...span(c, 0.6 + 0.5 * k, 0) })),
+      lowerThird: s.lowerThird ? { title: s.lowerThird.title, subtitle: s.lowerThird.subtitle || "", ...span(s.lowerThird, 0.5, 4.5) } : null,
+      step: step ? { n: step.n, of: step.of || 0 } : null,
+      stat: s.stat ? { value: s.stat.value, from: s.stat.from ?? 0, prefix: s.stat.prefix || "", suffix: s.stat.suffix || "", decimals: s.stat.decimals ?? 0, label: s.stat.label || "", of: s.stat.of || 0 } : null,
+      quote: s.quote ? { text: s.quote.text, by: s.quote.by || "" } : null,
+      cta: cta ? { kind: cta.kind, text: cta.text || CTA_KINDS[cta.kind], ...span(cta, s.endCard ? 0.7 : 0.8, 0, 2200) } : null,
+      icons: (s.icons || []).map((c, k) => ({ icon: c.icon || null, emoji: c.emoji || null, x: c.x ?? null, y: c.y ?? null, size: c.size ?? 0.15, color: c.color || null, ...span(c, 0.7 + 0.35 * k, 0) })),
+      split: s.split && s.media ? { layout: s.split.layout || (frame.H >= frame.W ? "stack" : "side"), corner: s.split.corner || "top-right", labels: s.split.labels || [] } : null,
     };
     at += dur;
     return scene;
@@ -476,8 +635,9 @@ export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${stamp(c.s
 export function shortfalls(spec, timeline, media) {
   const ask = [], note = [];
   const size = frameOf(spec);
-  const bare = timeline.scenes.filter((s) => !media[s.id] && !s.endCard);
-  const n = timeline.scenes.filter((s) => !s.endCard).length;
+  // An opener, an end card, a counting number and a quote are cards by design, not scenes short of a picture.
+  const bare = timeline.scenes.filter((s) => !media[s.id] && !s.endCard && !s.opener && !s.stat && !s.quote);
+  const n = timeline.scenes.filter((s) => !s.endCard && !s.opener).length;
   if (bare.length === n) ask.push(`No pictures or videos yet: all ${n} scenes will be words on a coloured background. Ask for ${Math.min(n, Math.max(3, Math.ceil(n * 0.6)))} or more photos or clips that show the subject.`);
   else if (bare.length > n * 0.4) ask.push(`${bare.length} of ${n} scenes have no picture or video (${bare.map((s) => s.id).join(", ")}). Ask for ${bare.length} more, or accept word cards for those scenes.`);
   for (const s of timeline.scenes) {
@@ -495,16 +655,22 @@ export function shortfalls(spec, timeline, media) {
   const read = (spec.scenes || []).filter((s) => s.say && !s.voice && (spec.language === "sa"));
   if (read.length) ask.push(`${read.length} Sanskrit scene${read.length === 1 ? " is" : "s are"} read by the Hindi voice (${read.map((s) => s.id).join(", ")}): there is no free Sanskrit voice, and it will mispronounce a shloka. Ask for the person's own recording of each ("voice").`);
   // The script itself: the opening, the words on screen, the pace. Notes for the writer, to fix before asking anyone.
-  const slow = spec.look === "cinematic", real = (spec.scenes || []).filter((s) => !s.endCard), first = real[0], last = real.at(-1);
+  const slow = spec.look === "cinematic", real = (spec.scenes || []).filter((s) => !s.endCard && !s.opener), first = real[0], last = real.at(-1);
   if (first?.say) {
     const opening = words(String(first.say).split(/(?<=[.!?।])\s/)[0]).length;
     if (opening > 12) note.push(`Script: the opening line is ${opening} words. A hook has about two seconds: say the point in 10 words or fewer, and explain after.`);
     if (/^(hi|hello|hey|welcome|in this (video|reel)|today (we|i)|namaste|नमस्ते|नमस्कार|आज हम|दोस्तों)(?=[\s,.!]|$)/i.test(String(first.say).trim())) note.push("Script: the reel opens with a greeting or an announcement. Open with the point itself; a viewer decides in two seconds.");
   }
-  if (first && !first.text && real.length > 1 && !slow) note.push("Script: the first scene shows no words. Many people watch with the sound off: give it a short on-screen hook.");
+  if (first && !first.text && !first.stat && !first.quote && real.length > 1 && !slow) note.push("Script: the first scene shows no words. Many people watch with the sound off: give it a short on-screen hook.");
   for (const s of real) if (s.text && words(s.text).length > 9 && !slow) note.push(`Script: scene "${s.id}" shows ${words(s.text).length} words on screen; 7 or fewer read at a glance.`);
   if (!slow) for (const s of timeline.scenes) if (s.audioMs && s.dur > 8000) note.push(`Script: scene "${s.id}" stays on one idea for ${(s.dur / 1000).toFixed(0)} seconds; split it in two.`);
-  if (last && real.length > 2 && !last.text && !spec.endCard) note.push("Script: the reel ends with no words on screen. End on one thing to do or remember, or add an end card.");
+  if (last && real.length > 2 && !last.text && !last.cta && !last.stat && !last.quote && !spec.endCard) note.push("Script: the reel ends with no words on screen. End on one thing to do or remember, or add an end card.");
+  // Graphics that need a second look before the reel is made.
+  for (const s of timeline.scenes) {
+    if (s.callouts.length && media[s.id]?.kind === "video") note.push(`Scene "${s.id}": a callout stays where it is put while the clip moves under it. Use it on a still, or on a clip whose subject stays in place.`);
+  }
+  const opener = timeline.scenes.find((s) => s.opener);
+  if (opener && opener.dur > 2200) note.push(`Script: the opener runs ${(opener.dur / 1000).toFixed(1)} seconds before the hook. A viewer decides in two: keep it to 1.5, or drop it.`);
   const secs = timeline.total / 1000;
   if (secs < 7) ask.push(`The reel is only ${secs.toFixed(0)} seconds. Ask what else it should say, or add scenes.`);
   if (size.shape !== "9:16") { /* the Shorts and Reels length limits are for vertical video */ }

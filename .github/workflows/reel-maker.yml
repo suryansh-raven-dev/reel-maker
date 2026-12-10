@@ -99,6 +99,26 @@ jobs:
             if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
           }
           if (-not (Test-Path creator-cover.jpg)) { throw "no cover was written" }
+      - name: "Motion graphics: callouts, strap, steps, number, quote, buttons, icons, splits, opener"
+        shell: pwsh
+        run: |
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/reel-motion.json --work work-motion --out motion.mp4
+          $o
+          if ($LASTEXITCODE -ne 0) { throw "the motion graphics reel failed" }
+          foreach ($need in "3 callouts are on the picture", "1 lower third is on the picture", "1 step number is on the picture", "1 counting number is on the picture", "1 quote card is on the picture", "2 calls to action are on the picture", "2 icons are on the picture", "2 split scenes' second pictures are on the picture", "opens on your logo and name", "stay clear of the apps' own buttons") {
+            if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
+          }
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-motion.json --shape 16:9 --draft --work work-motion --out motion-wide.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the wide motion graphics reel failed" }
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('reel-maker/selftest/reel-motion.json','utf8'));d.scenes[0].icons[0].on='nowhere';fs.writeFileSync('reel-maker/selftest/bad-word.json',JSON.stringify(d))"
+          node reel-maker/scripts/make.mjs reel-maker/selftest/bad-word.json --plan
+          if ($LASTEXITCODE -eq 0) { throw "a graphic waiting on a word nobody says was accepted" }
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('reel-maker/selftest/reel-motion.json','utf8'));d.scenes[0].icons=[{icon:'heart',x:0.95,y:0.7}];fs.writeFileSync('reel-maker/selftest/bad-zone.json',JSON.stringify(d))"
+          $z = node reel-maker/scripts/make.mjs reel-maker/selftest/bad-zone.json --draft --work work-motion --out bad-zone.mp4
+          if ($LASTEXITCODE -eq 0) { throw "an icon under the apps' buttons was accepted" }
+          if (-not ($z -match "under the apps' own buttons")) { throw "the check did not say what sits under the apps' buttons" }
+          Remove-Item reel-maker/selftest/bad-word.json, reel-maker/selftest/bad-zone.json
+          $global:LASTEXITCODE = 0
       - name: A draft, one scene, and two shapes
         shell: pwsh
         run: |

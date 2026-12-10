@@ -1,5 +1,33 @@
 # Changes
 
+## 1.9.0
+
+Motion graphics.
+
+- **Callouts** (`callouts`): a circle, an arrow or a box drawn onto the picture at a
+  point, with a short label. It moves with the picture's motion and camera.
+- **A lower third** (`lowerThird`): a name strap that wipes in, with a line under the name.
+- **Step numbers** (`step`): the number in a disc over the words, and short bars showing
+  how far along the steps are.
+- **Counting numbers** (`stat`): a figure that counts up, what it measures, and a bar that
+  fills when it is a share of something.
+- **Quote cards** (`quote`): the words line by line, and who said it.
+- **A call to action** (`cta`, and `cta` in `endCard`): a follow, subscribe, like, share,
+  save or comment button that lands, is tapped and answers the tap.
+- **Icon and emoji pops** (`icons`): sixteen built-in icons, or an emoji.
+- **Split scenes** (`split`): a second picture or clip stacked, side by side, or small in
+  a corner, with a name for each.
+- **A logo opener** (`opener`): the logo lands with a ring round it and the name is typed.
+- **On a word**: callouts, icons, the lower third and the button can arrive as a word of
+  the voice is spoken (`"on": "summit"`).
+- **Clear of the apps' buttons**: on a vertical reel the check holds every caption, word
+  and graphic against the top 7%, bottom 17% and right 11% of the lower half of the
+  frame, and fails when one sits there. To pass it by default, captions and words in the
+  lower half of a tall frame are now a little narrower (78% of the width, from 86% and
+  84%), and a watermark in a bottom corner sits a little higher and further in.
+- The check proves each graphic is on the picture: a frame is drawn with it and without
+  it, and the two must differ.
+
 ## 1.8.1
 
 - **The default voice is a deep, calm male voice at a slow narration pace**, in every

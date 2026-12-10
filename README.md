@@ -22,7 +22,11 @@ https://github.com/user-attachments/assets/a02a3f5c-eda7-4293-b4a2-9dabb0d752d1
 
 https://github.com/user-attachments/assets/815c6c8b-870b-401d-9af9-99fbff95f621
 
-Press play: all four have sound. The first two players show smaller standard copies; the
+**Motion graphics** · [full HD file](examples/more-stars.mp4) · [reel file](examples/more-stars.json) · [cover](examples/more-stars-cover.jpg) · [credits](examples/more-stars-credits.txt)
+
+https://github.com/user-attachments/assets/59278250-fe31-440a-89e7-9e7f8666450b
+
+Press play: all five have sound. The first two players show smaller standard copies; the
 linked files are the full ones. Their photos, the painting and the music were found by the
 skill's own search, under licences with no conditions (CC0 and public domain), and are
 credited. In the devotional sample the verse is shown, not spoken: a shloka needs your
@@ -165,6 +169,15 @@ The agent will:
 | "slow motion" / "speed it up" / "cut the clip at 4 seconds" | the clip slowed, sped up or cut |
 | "two voices" / "a conversation" | a second voice on the scenes you choose |
 | "make the word 'water' stand out" | that word in your accent colour, in captions and on screen |
+| "circle the peak" / "point an arrow at the door" | a circle, arrow or box drawn onto the picture, with a short label |
+| "put her name on screen" | a name strap that slides in: a name and a line under it |
+| "5 tips, numbered" | each step's number over its words, and bars showing how far along |
+| "show 72% as a big number" | a number that counts up, with what it measures and a bar that fills |
+| "a quote from Seneca" | a quote card: the words line by line, and who said it |
+| "end with a follow button" / "ask them to subscribe" | a button that lands and is tapped on screen |
+| "a heart when I say love" / "a fire emoji there" | an icon or emoji that pops in on that word |
+| "before and after" / "a small clip in the corner" | two pictures in one scene: stacked, side by side, or one small in a corner |
+| "start with my logo" | your logo and name, animated, before the first scene |
 | "cut on the beat" | scene changes land on the music's beat |
 | "square" / "for the feed" | 1:1 |
 | "widescreen" / "a YouTube video" | 16:9 |
@@ -293,9 +306,11 @@ on music.
 | **Your clips, your way** | keep a clip's own sound, slow it down, speed it up, cut where it ends. |
 | **Two voices** | a second voice for chosen scenes, for a question and an answer. |
 | **Stressed words** | a word you choose takes your accent colour, in captions and on screen. |
+| **Motion graphics** | callouts drawn on the picture, name straps, step numbers, counting numbers, quote cards, tapped buttons, icon and emoji pops, split screens, and a logo opener. Each can arrive on a spoken word. |
+| **Clear of the apps' buttons** | on a vertical reel, captions, words and graphics are kept out of the top, bottom and right-hand strips where Shorts, Reels and TikTok draw their own buttons, and the reel is refused if one sits there. |
 | **Notes on the script** | the plan flags a long or greeting opening, a first scene with no words, too many words on screen, a scene that drags. |
 | **Asks when it is short** | before making anything it says what the reel lacks, so the agent can ask you. |
-| **A check before hand-over** | wrong size, no voice, or captions off the frame: the reel is refused. |
+| **A check before hand-over** | wrong size, no voice, captions off the frame, a graphic that did not draw, or words under the apps' buttons: the reel is refused. |
 
 ## What people use it for
 
@@ -331,6 +346,14 @@ on music.
 - The built-in bell and drone are simple tones. A real bell or flute is found with the
   search, or is your own file.
 - A camera move is aimed by the agent looking at the picture; it does not find faces by itself.
+- A callout is aimed the same way, and does not follow something that moves in a video:
+  it stays where it is put.
+- The strips kept clear of the apps' buttons are the margins most published measurements
+  agree on, not figures from the apps, which publish none for ordinary posts and move
+  their buttons from time to time.
+- A button's word is in English unless you give another. An emoji needs an emoji typeface
+  on the computer; the built-in icons need nothing.
+- Motion graphics are in the full skill only, not in chat mode.
 
 ## When something goes wrong
 
@@ -416,7 +439,7 @@ reel-maker/
 │   │   ├── narrate_edge.py           free neural voices
 │   │   └── lib/                      timing rules, drawing page, HDR table, browser
 │   ├── assets/fonts/                 the serif and Sanskrit typefaces (open licence)
-│   └── selftest/                     test reels (English, Hindi, 2K, cinematic, a branded creator reel, a series)
+│   └── selftest/                     test reels (English, Hindi, 2K, cinematic, a branded creator reel, a series, motion graphics)
 ├── CHAT.md                           what an assistant in a chat app reads
 ├── chat/chat_video.py                the chat engine: one Python file
 └── examples/                         sample reels and their reel files

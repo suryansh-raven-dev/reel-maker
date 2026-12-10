@@ -47,7 +47,9 @@ One JSON file describes a reel. Paths are relative to the file.
 | `brand` | a brand file to use (`"brand": "../brand.json"`), or `false` for none. `brand.json` beside the reel file is used by itself |
 | `logo`, `handle` | the channel's logo (a picture, best with a clear background) and its name as shown (`"@yourchannel"`). Usually in the brand file |
 | `watermark` | where the logo and handle sit on every frame: `{ "position": "top-left" (or `top-right`, `bottom-left`, `bottom-right`), "opacity": 0.9 }`, or `false` |
-| `endCard` | a closing scene added by itself: `{ "text": "Follow for more", "seconds": 3 }`, or `false` |
+| `endCard` | a closing scene added by itself: `{ "text": "Follow for more", "seconds": 3 }`, or `false`. `"cta": "follow"` adds a button under it (see "Motion graphics") |
+| `opener` | `true`, or `{ "seconds": 1.6, "text": "Quiet Mornings" }`: the logo lands with a ring round it and the name is typed under it, before the first scene. Needs a `logo`, a `handle` or its own `text`. Usually in the brand file |
+| `safeZones` | `false` stops the check that nothing sits under the apps' own buttons on a vertical reel. Left out, it is checked |
 | `cover` | a designed cover: `{ "text": "3 habits for\ncalmer mornings", "scene": a scene's id, "at": seconds into it, "textPosition" }` |
 | `shapes` | several shapes in one go: `["9:16", "1:1"]`, one file per shape |
 | `speakers` | named voices: `{ "guide": "en-US-GuyNeural", "friend": { "voice": "en-US-AriaNeural", "rate": 1.05 } }` |
@@ -84,6 +86,35 @@ One JSON file describes a reel. Paths are relative to the file.
 | `transitionSeconds` | how long this scene's transition lasts, 0.2 to 3 (never more than 6 tenths of either scene) |
 | `textAnimation` | `rise` (default; `fade` in the cinematic look), `pop`, `type`, `fade`, `none` |
 | `textPosition` | `top` (default), `middle`, `bottom` |
+| `step` | `2`, or `{ "n": 2, "of": 5 }`: the step's number in a disc over the words; with `of`, short bars under the words show how far along |
+| `stat` | a number that counts up, in the middle of the frame: `{ "value": 72, "suffix": "%", "label": "skip breakfast", "of": 100 }`. Also `from` (0), `prefix`, `decimals` (0 to 3). With `of`, a bar fills to that share |
+| `quote` | a quote card, in the middle: `{ "text": "The morning sets the day.", "by": "An old saying" }` |
+| `lowerThird` | a name strap: `{ "title": "Asha Rao", "subtitle": "Mountain guide" }` |
+| `callouts` | 1 to 4 marks drawn on the picture: `{ "shape": "circle", "x": 0.6, "y": 0.4, "label": "The summit" }`. `shape`: `circle`, `arrow`, `box`. `x`, `y`: shares of the picture, as for `camera`. Also `size` (a share of the picture's width; left out, about a quarter of the frame), `w` and `h` for a box, `from` for an arrow (`left`, `right`, `top`, `bottom`) |
+| `icons` | 1 to 5 that pop in: `{ "icon": "heart", "on": "love" }` or `{ "emoji": "🔥" }`. Icons: `heart`, `star`, `check`, `cross`, `fire`, `bulb`, `bolt`, `clock`, `pin`, `bell`, `thumb`, `sparkle`, `up`, `down`, `question`, `exclaim`. Also `x`, `y` (shares of the frame; left out, it finds a free spot), `size`, `color` (`accent` or a hex colour) |
+| `cta` | a button that lands, is tapped and answers the tap: `"follow"`, `"subscribe"`, `"like"`, `"share"`, `"save"`, `"comment"`, or `{ "kind": "follow", "text": "Follow karo" }` |
+| `split` | a second picture or clip in the same scene: `{ "media": "after.jpg", "labels": ["Before", "After"] }`. `layout`: `stack` (one over the other; the default in a tall or square frame), `side` (the default in a wide one), `pip` (a small picture in a `corner`). Also `mediaStart` |
+
+## Motion graphics
+
+- **When each arrives.** `callouts`, `icons`, `lowerThird` and `cta` take `"at": 1.2`
+  (seconds into the scene) or `"on": "summit"` (as that word of `say` is spoken), and
+  `"seconds"` for how long they stay. Left out, they arrive early in the scene and stay
+  to its end.
+- **Where each sits.** A `stat` or a `quote` takes the middle of the frame, so that
+  scene's words and the captions go elsewhere. A `lowerThird` and a `cta` share one
+  place, under the middle and above the captions: one of them per scene. A `step` sits
+  over the scene's `text`.
+- **A callout's `x` and `y` are on the picture**, not the frame, so the mark moves with
+  the picture's motion and camera. On a video it stays where it is put.
+- **A split** fills each half with its picture. `"layout": "pip"` keeps the main picture
+  whole, and may have callouts and a camera move.
+- **A button's word** is English unless `text` says otherwise. An emoji needs an emoji
+  typeface on the computer; the built-in icons need nothing.
+- **Under the apps' buttons.** On a vertical reel the check holds every caption, word,
+  strap, button and icon against the top 7%, the bottom 17% and the right 11% of the
+  lower half of the frame, and fails when one sits there. These are the margins most
+  published measurements agree on; the apps publish none for ordinary posts.
 
 ## Writing well
 
@@ -105,8 +136,8 @@ One JSON file describes a reel. Paths are relative to the file.
   accent colour. The stars are removed before anything is spoken or drawn.
 - A brand file (`brand.json`) may hold: `theme`, `captions`, `look`, `effects`, `type`,
   `voice`, `rate`, `pitch`, `language`, `music`, `hold`, `speakers`, `logo`, `handle`, `watermark`,
-  `endCard`, `size`, `shape`, `shapes`, `fps`, `progress`, `pronounce`, `respell`,
-  `offline`. File names inside it are beside the brand file.
+  `endCard`, `opener`, `size`, `shape`, `shapes`, `fps`, `progress`, `pronounce`, `respell`,
+  `offline`, `safeZones`. File names inside it are beside the brand file.
 - A series file: `{ "template": "tip.json", "out": "series", "values": { defaults },
   "items": [ { "name": "tip-01", "values": { ... }, "set": { whole fields } } ] }`.
   `{{key}}` in the template takes the item's value; `{{name}}` is the item's name.
