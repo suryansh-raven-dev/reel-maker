@@ -11,6 +11,9 @@ voice-over, captions in step with the voice, pictures and clips that move, and t
 between scenes. The scripts in `${CLAUDE_SKILL_DIR}/scripts` do the work: run them, do not
 read them or rewrite them. Read `references/reel-file.md` when you write the reel file.
 
+Any agent that can run commands can use this skill. `${CLAUDE_SKILL_DIR}` means the
+folder this file is in; if your agent does not fill it in, use that folder's path.
+
 The user only says what they want. You do the rest: script, scene list, choices of
 motion, transition and caption style, and the run. Never ask them to edit a file.
 

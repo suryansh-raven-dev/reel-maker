@@ -1,8 +1,10 @@
 # Reel Maker
 
-A skill for Claude that makes YouTube Shorts and Instagram Reels, and the same video in
+A skill for AI agents that makes YouTube Shorts and Instagram Reels, and the same video in
 square, 4:5, 5:4 or widescreen. You say what you want; it writes the script, voices it,
-adds captions, moves your pictures and clips, and hands you a finished video. Nothing paid: no subscription, no account, no key.
+adds captions, moves your pictures and clips, and hands you a finished video. It works
+with any agent that can run commands on your computer (Claude Code, Codex, Cursor, Gemini
+CLI and others), and in a simpler form inside a plain chat app. Nothing paid: no subscription, no account, no key.
 
 <table>
 <tr><th>English</th><th>Hindi</th></tr>
@@ -35,7 +37,7 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 9. [Finding pictures, clips and music](#finding-pictures-clips-and-music)
 10. [What you get back](#what-you-get-back)
 11. [The voice, and what "nothing paid" means](#the-voice-and-what-nothing-paid-means)
-12. [Run it without Claude](#run-it-without-claude)
+12. [Run it without an agent](#run-it-without-an-agent)
 13. [When something goes wrong](#when-something-goes-wrong)
 14. [What people use it for](#what-people-use-it-for)
 15. [What it cannot do yet](#what-it-cannot-do-yet)
@@ -45,7 +47,7 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 
 | | |
 |---|---|
-| **Just say what you want** | Claude writes the script, splits it into scenes and picks motion, transitions and captions. You never edit a file. |
+| **Just say what you want** | The agent writes the script, splits it into scenes and picks motion, transitions and captions. You never edit a file. |
 | **Five shapes** | 9:16 vertical (Shorts, Reels), 16:9 wide (YouTube), 1:1 square, 4:5 and 5:4 (feed posts). |
 | **Two sizes** | HD (short side 1080) or 2K (short side 1440), in every shape. |
 | **Three speeds** | 24 (film look), 30 (standard) or 60 (smooth) frames a second. |
@@ -57,14 +59,14 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 | **Words on screen** | rise, pop, type or fade in. |
 | **Music** | your own track, lowered under the voice and faded out at the end. |
 | **Finds media for you** | searches two free libraries for pictures, clips and music, and writes the credits. |
-| **Asks when it is short** | before making anything it says what the reel lacks, so Claude can ask you. |
+| **Asks when it is short** | before making anything it says what the reel lacks, so the agent can ask you. |
 | **A check before hand-over** | wrong size, no voice, or captions off the frame: the reel is refused. |
 
 ## What it is built with
 
 | Part | Job |
 |---|---|
-| Claude (the skill) | understands the ask, writes the script and the reel file, runs the steps |
+| Your AI agent (the skill) | understands the ask, writes the script and the reel file, runs the steps |
 | Node.js | runs every step; no packages to install |
 | A Chromium browser, hidden | draws every frame on a canvas: pictures, motion, transitions, text, captions |
 | ffmpeg | reads your pictures and clips, encodes the video, mixes the sound |
@@ -76,9 +78,9 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 
 ```mermaid
 flowchart LR
-    A[You: what the reel<br/>should be] --> B[Claude writes<br/>script + reel file]
+    A[You: what the reel<br/>should be] --> B[Agent writes<br/>script + reel file]
     B --> C{Plan:<br/>anything missing?}
-    C -- yes --> D[Claude asks you,<br/>or finds free media]
+    C -- yes --> D[Agent asks you,<br/>or finds free media]
     D --> B
     C -- no --> E[Voice:<br/>audio + word timings]
     E --> F[Timeline: scenes<br/>as long as the voice]
@@ -94,9 +96,10 @@ flowchart LR
 ```text
 reel-maker/
 ├── README.md
+├── AGENTS.md                         where any agent starts
 ├── .claude-plugin/marketplace.json   how Claude Code installs it
 ├── reel-maker/                       the skill
-│   ├── SKILL.md                      what Claude reads
+│   ├── SKILL.md                      what the agent reads
 │   ├── references/reel-file.md       every field of a reel file
 │   ├── scripts/
 │   │   ├── make.mjs                  plan, voice, draw, encode, mix, check
@@ -113,10 +116,10 @@ reel-maker/
 
 1. **You ask.** "Make a 30 second reel about three morning habits, in Hindi, with the
    photos in my Pictures folder."
-2. **Claude writes the script as scenes.** One idea a scene, 3 to 5 seconds each, a hook
+2. **The agent writes the script as scenes.** One idea a scene, 3 to 5 seconds each, a hook
    first. It writes a small reel file that lists the scenes, what is said, what is shown.
 3. **The plan step looks for gaps.** No pictures, one photo held too long, a clip shorter
-   than its scene, a picture too small for 2K, too long for Shorts. Claude tells you and
+   than its scene, a picture too small for 2K, too long for Shorts. The agent tells you and
    asks, or offers to find free media.
 4. **The voice is made.** Each scene is spoken, and the voice reports when each word
    starts. Scenes last exactly as long as their voice.
@@ -142,7 +145,9 @@ You need four things on the computer.
 
 For Hindi on Linux also install a Devanagari typeface: `sudo apt install fonts-noto-core`.
 
-Then, in Claude Code:
+Then give the skill to your agent.
+
+**Claude Code**
 
 ```
 /plugin marketplace add suryansh-raven-dev/reel-maker
@@ -154,13 +159,23 @@ Then, in Claude Code:
 
 To update later, run `/plugin marketplace update reel-maker`.
 
+**Any other agent** (Codex, Cursor, Gemini CLI, Copilot, Windsurf and the like)
+
+```bash
+git clone https://github.com/suryansh-raven-dev/reel-maker
+```
+
+Open the cloned folder in your agent and ask for a reel. The agent reads
+[AGENTS.md](AGENTS.md), which sends it to the skill's instructions. If your agent has its
+own skills folder, you can copy the inner `reel-maker` folder there instead.
+
 ## Make your first reel
 
 Say what you want, in your own words:
 
 > Make a 30 second reel about three morning habits. Use the photos in ~/Pictures/morning.
 
-Claude will:
+The agent will:
 
 1. Write the script and show it to you.
 2. Tell you if the reel is short of pictures or clips, and ask for more or offer to find some.
@@ -189,10 +204,10 @@ Claude will:
 
 ## Finding pictures, clips and music
 
-When you have no media for a scene, Claude can look in **Openverse** and **Wikimedia
+When you have no media for a scene, the agent can look in **Openverse** and **Wikimedia
 Commons**. Both are free and need no account or key.
 
-1. Claude searches for each scene's subject and looks at the previews.
+1. The agent searches for each scene's subject and looks at the previews.
 2. It shows you its picks, with the author and the licence in plain words. Nothing is
    taken until you choose.
 3. The chosen files are downloaded, and their credits are written to
@@ -228,7 +243,7 @@ on music.
   narration text. There is no account, key or bill.
 - **Fully offline** is possible on a Mac; the offline Hindi voice is basic.
 
-## Run it without Claude
+## Run it without an agent
 
 ```bash
 node reel-maker/selftest/media.mjs
@@ -260,7 +275,7 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 | "The HDR picture could not be encoded" | your ffmpeg lacks HEVC; ask for SDR, or install a full ffmpeg build |
 | HDR looks washed out | the player or app does not show HDR; watch it on a phone, or ask for SDR |
 | "Nothing reusable found" in a search | use plainer, broader English words |
-| `check FAIL` | read the failed line; Claude fixes the reel file and runs again |
+| `check FAIL` | read the failed line; the agent fixes the reel file and runs again |
 
 ## What people use it for
 
