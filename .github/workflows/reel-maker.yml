@@ -71,3 +71,11 @@ jobs:
           $reel | Set-Content found-reel.json
           node reel-maker/scripts/make.mjs found-reel.json --work work-f --out found.mp4
           if (-not (Test-Path found-credits.txt)) { throw "no credits file was written" }
+      - name: Chat mode
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow==12.3.0
+          python chat/chat_video.py --doctor
+          if ($LASTEXITCODE -ne 0) { throw "the chat engine is not ready" }
+          python chat/chat_video.py chat/sample-plan.json --out chat-sample.mp4 --files .
+          if ($LASTEXITCODE -ne 0) { throw "the chat sample failed" }
