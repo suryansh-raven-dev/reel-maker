@@ -1,0 +1,10 @@
+{
+  "shape": "9:16", "size": "720", "fps": 30,
+  "music": { "file": "../reel-maker/selftest/media/music.m4a", "volume": 0.2 },
+  "scenes": [
+    { "card": "Three clips, one reel", "sub": "made in a chat", "seconds": 2.5 },
+    { "file": "../reel-maker/selftest/media/clip.mp4", "from": 0, "to": 3, "text": "The clip", "caption": "These words come up a few at a time while it plays", "transition": "slide-left" },
+    { "file": "../reel-maker/selftest/media/wide.jpg", "seconds": 3, "motion": "pan-right", "text": "A photo", "transition": "blur" },
+    { "file": "../reel-maker/selftest/media/clip.mp4", "from": 0.5, "to": 3.5, "zoom": { "x": 0.7, "y": 0.3, "scale": 2 }, "caption": "Zoom on a detail", "transition": "iris" }
+  ]
+}
