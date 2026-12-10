@@ -10,7 +10,13 @@ const layerA = new OffscreenCanvas(W, H), layerB = new OffscreenCanvas(W, H);
 const gA = layerA.getContext("2d"), gB = layerB.getContext("2d");
 
 const theme = T.theme;
-const FONT = (theme.font ? JSON.stringify(theme.font) + ", " : "") + '"Inter", "SF Pro Display", "Segoe UI", "Helvetica Neue", "Noto Sans", "Kohinoor Devanagari", "Noto Sans Devanagari", "Kohinoor Telugu", "Noto Sans Telugu", "Tamil Sangam MN", "Noto Sans Tamil", "Malayalam Sangam MN", "Noto Sans Malayalam", "Nirmala UI", "Mangal", "Lohit Devanagari", "Lohit Telugu", "Lohit Tamil", "Lohit Malayalam", system-ui, sans-serif';
+const FX = T.effects || {};
+const SERIF = T.type === "serif";
+// The serif and the Sanskrit typeface come with the skill, so they look the same on every computer.
+if (SERIF) await Promise.all((T.fonts || []).map(async (f) => { try { const face = new FontFace(f.family, "url(/fonts/" + f.file + ")", { weight: f.weight, style: f.style }); await face.load(); document.fonts.add(face); } catch { /* the computer's own serif is used instead */ } }));
+// The Sanskrit typeface has one weight; a made-up bold would smear its joins.
+const weightOf = (text, w) => (SERIF ? (/[\u0900-\u097f]/.test(text) ? 400 : 700) : w);
+const FONT = (theme.font ? JSON.stringify(theme.font) + ", " : "") + (SERIF ? '"Judson", "Tiro Devanagari Sanskrit", Georgia, "Times New Roman", "Noto Serif", ' : "") + '"Inter", "SF Pro Display", "Segoe UI", "Helvetica Neue", "Noto Sans", "Kohinoor Devanagari", "Noto Sans Devanagari", "Kohinoor Telugu", "Noto Sans Telugu", "Tamil Sangam MN", "Noto Sans Tamil", "Malayalam Sangam MN", "Noto Sans Malayalam", "Nirmala UI", "Mangal", "Lohit Devanagari", "Lohit Telugu", "Lohit Tamil", "Lohit Malayalam", system-ui, sans-serif';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const easeOut = (p) => 1 - Math.pow(1 - clamp(p), 3);
 const easeInOut = (p) => { p = clamp(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; };
@@ -57,28 +63,45 @@ function motionAt(kind, p) {
 }
 
 function wrap(g, text, maxW) {
-  const rows = [[]];
-  let width = 0;
+  const rows = [];
   const space = g.measureText(" ").width;
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    const w = g.measureText(word).width;
-    if (rows.at(-1).length && width + space + w > maxW) { rows.push([]); width = 0; }
-    width += (rows.at(-1).length ? space : 0) + w;
-    rows.at(-1).push({ word, w });
+  // A line break in the words is kept: a verse breaks where its writer broke it.
+  for (const line of String(text).split("\n")) {
+    rows.push([]);
+    let width = 0;
+    for (const word of line.split(/\s+/).filter(Boolean)) {
+      const w = g.measureText(word).width;
+      if (rows.at(-1).length && width + space + w > maxW) { rows.push([]); width = 0; }
+      width += (rows.at(-1).length ? space : 0) + w;
+      rows.at(-1).push({ word, w });
+    }
   }
-  return rows.map((r) => ({ words: r, width: r.reduce((n, x) => n + x.w, 0) + space * (r.length - 1), space }));
+  return rows.filter((r) => r.length).map((r) => ({ words: r, width: r.reduce((n, x) => n + x.w, 0) + space * (r.length - 1), space }));
 }
 
 // Where words sit, as a share of the height: a tall frame keeps clear of the apps' own buttons.
 const POS = H > W * 1.5 ? { top: 0.2, middle: 0.5, bottom: 0.73 } : H > W ? { top: 0.17, middle: 0.5, bottom: 0.8 } : { top: 0.18, middle: 0.5, bottom: 0.82 };
 
+// A camera move: the picture's point (x, y) is brought to the middle of the frame at a
+// zoom, from one place to another across the scene. The frame never leaves the picture.
+function cameraAt(s, p) {
+  const e = easeInOut(p), a = s.camera.from, b = s.camera.to;
+  return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, zoom: a.zoom * Math.pow(b.zoom / a.zoom, e) };
+}
+function putCamera(g, img, base, c) {
+  const w = img.width * base * c.zoom, h = img.height * base * c.zoom;
+  const along = (size, frame, at) => (size >= frame ? clamp(frame / 2 - at * size, frame - size, 0) : (frame - size) / 2);
+  g.drawImage(img, along(w, W, c.x), along(h, H, c.y), w, h);
+}
+
 // The words a scene shows on screen, arriving in the scene's own way.
 function drawText(g, s, t) {
   if (!s.text) return;
   let size = Math.round(U * 0.082);
-  g.font = "800 " + size + "px " + FONT;
+  const heavy = weightOf(s.text, 800);
+  g.font = heavy + " " + size + "px " + FONT;
   let rows = wrap(g, s.text, W * 0.84);
-  while (rows.length > 4 && size > U * 0.05) { size -= 4; g.font = "800 " + size + "px " + FONT; rows = wrap(g, s.text, W * 0.84); }
+  while (rows.length > 4 && size > U * 0.05) { size -= 4; g.font = heavy + " " + size + "px " + FONT; rows = wrap(g, s.text, W * 0.84); }
   const lineH = size * 1.22;
   const cy = H * POS[s.textPosition] - ((rows.length - 1) * lineH) / 2;
   const kind = s.textAnimation, out = clamp((s.dur - t) / 260);
@@ -138,8 +161,10 @@ async function drawScene(g, s, t) {
       const c = Math.max(W / img.width, H / img.height) * 1.18;
       g.drawImage(img, W / 2 - (img.width * c) / 2, H / 2 - (img.height * c) / 2, img.width * c, img.height * c);
       g.restore();
-      put(Math.min(W / img.width, H / img.height), 0.45);
-    } else put(Math.max(W / img.width, H / img.height), 1);
+      if (s.camera) putCamera(g, img, Math.min(W / img.width, H / img.height), cameraAt(s, p));
+      else put(Math.min(W / img.width, H / img.height), 0.45);
+    } else if (s.camera) putCamera(g, img, Math.max(W / img.width, H / img.height), cameraAt(s, p));
+    else put(Math.max(W / img.width, H / img.height), 1);
     // Shade behind the words, so they read on any picture.
     const shade = (y0, y1, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "rgba(0, 0, 0, " + a + ")"); gr.addColorStop(1, "rgba(0, 0, 0, 0)"); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); };
     if (s.text && s.textPosition === "top") shade(0, H * 0.48, 0.62);
@@ -173,7 +198,7 @@ function drawCaption(c, at) {
   const enter = easeOut((at - c.start) / 160);
   const big = { pop: 0.15, minimal: 0.042, bar: 0.052, marker: 0.058 }[style] || 0.074;
   let size = Math.round(U * big);
-  const weight = style === "minimal" ? 600 : style === "bar" ? 700 : 800;
+  const weight = weightOf(c.words.map((w) => w.text).join(" "), style === "minimal" ? 600 : style === "bar" ? 700 : 800);
   const shown = style === "typewriter" ? c.words.slice(0, Math.max(0, active) + 1) : c.words;
   ctx.save();
   ctx.font = weight + " " + size + "px " + FONT;
@@ -232,6 +257,89 @@ function place(layer, { x = 0, y = 0, scale = 1, alpha = 1, blur = 0 }) {
   ctx.restore();
 }
 
+// The look. Each part is drawn only when the reel asks for it, and always the same way
+// for the same frame, so a reel made twice is the same reel.
+const rand = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+const small = new OffscreenCanvas(Math.round(W / 4), Math.round(H / 4)), gs = small.getContext("2d");
+const GRADE = { warm: ["rgb(255, 176, 96)", 0.16, "rgb(255, 240, 220)"], gold: ["rgb(255, 196, 64)", 0.22, "rgb(255, 234, 196)"], cool: ["rgb(110, 160, 255)", 0.14, "rgb(228, 238, 255)"] };
+const motes = (() => { const r = rand(7); return Array.from({ length: 46 }, () => [r(), r(), r(), r(), r()]); })();
+const grainTiles = FX.grain > 0 ? [11, 23, 37, 51].map((seed) => {
+  const r = rand(seed), tile = new OffscreenCanvas(256, 256), g = tile.getContext("2d"), d = g.createImageData(256, 256);
+  for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (r() - 0.5) * 170; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  return tile;
+}) : [];
+let lookOff = false; // only the proof below switches the look off
+
+function lookUnderWords(at) {
+  if (lookOff) return;
+  if (FX.glow > 0) {
+    // Bright parts spill a soft light: a blurred copy of the highlights, added back.
+    gs.filter = "blur(" + (U * 0.012).toFixed(1) + "px) contrast(1.9) brightness(0.8)";
+    gs.drawImage(canvas, 0, 0, small.width, small.height); gs.filter = "none";
+    ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = 0.55 * FX.glow; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(small, 0, 0, W, H); ctx.restore();
+  }
+  const grade = GRADE[FX.grade];
+  if (grade) {
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = grade[1]; ctx.fillStyle = grade[0]; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = 0.5; ctx.fillStyle = grade[2]; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  if (FX.particles === "dust") {
+    ctx.save(); ctx.globalCompositeOperation = "screen";
+    for (const [a, b, c, d, e] of motes) {
+      const x = W * (a + 0.03 * Math.sin(at * 0.0004 * (0.5 + c) + b * 6.28)), y = H * ((((b - at * 0.000012 * (0.4 + d)) % 1) + 1) % 1);
+      const rad = U * (0.004 + 0.009 * e), glint = 0.2 + 0.5 * Math.abs(Math.sin(at * 0.001 * (0.3 + c) + a * 9));
+      const dot = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      dot.addColorStop(0, "rgba(255, 238, 205, " + glint.toFixed(3) + ")"); dot.addColorStop(1, "rgba(255, 238, 205, 0)");
+      ctx.fillStyle = dot; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    ctx.restore();
+  } else if (FX.particles === "petals") {
+    ctx.save();
+    for (const [a, b, c, d, e] of motes.slice(0, 16)) {
+      const fall = (((b + at * 0.00004 * (0.6 + d)) % 1.1) + 1.1) % 1.1 - 0.05;
+      const x = W * (a + 0.06 * Math.sin(at * 0.0006 * (0.5 + c) + b * 6.28)), y = H * fall;
+      const w = U * (0.02 + 0.018 * e), turn = at * 0.0012 * (c - 0.5) * 2 + a * 6, flutter = 0.35 + 0.65 * Math.abs(Math.cos(at * 0.0015 * (0.5 + d) + e * 5));
+      ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.scale(1, flutter);
+      const leaf = ctx.createLinearGradient(-w, 0, w, 0);
+      leaf.addColorStop(0, rgba(theme.accent, 0.85)); leaf.addColorStop(1, rgba(theme.accent, 0.55));
+      ctx.fillStyle = leaf; ctx.shadowColor = "rgba(0, 0, 0, 0.25)"; ctx.shadowBlur = w * 0.5;
+      ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(0, -w * 0.9, w, 0); ctx.quadraticCurveTo(0, w * 0.9, -w, 0); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  if (FX.vignette > 0) {
+    const far = Math.hypot(W, H) / 2, edge = ctx.createRadialGradient(W / 2, H / 2, far * 0.42, W / 2, H / 2, far * 1.02);
+    edge.addColorStop(0, "rgba(0, 0, 0, 0)"); edge.addColorStop(1, "rgba(0, 0, 0, " + (0.78 * FX.vignette).toFixed(3) + ")");
+    ctx.fillStyle = edge; ctx.fillRect(0, 0, W, H);
+  }
+}
+function lookOverAll(i) {
+  if (lookOff || !grainTiles.length) return;
+  // Film grain: a different speckle on every frame, over the whole picture.
+  const r = rand(i * 7919 + 3), k = U / 560;
+  ctx.save(); ctx.globalCompositeOperation = "overlay"; ctx.globalAlpha = 0.42 * FX.grain;
+  ctx.translate(-r() * 256 * k, -r() * 256 * k); ctx.scale(k, k);
+  ctx.fillStyle = ctx.createPattern(grainTiles[i % grainTiles.length], "repeat");
+  ctx.fillRect(0, 0, W / k + 256, H / k + 256);
+  ctx.restore();
+}
+// How much the look changes a frame, and how much darker its corners are than its middle:
+// what the check reads to know the look is really in the picture.
+window.lookProof = async (i) => {
+  const shot = async (off) => { lookOff = off; await window.render(i); lookOff = false; gs.filter = "none"; gs.drawImage(canvas, 0, 0, small.width, small.height); return gs.getImageData(0, 0, small.width, small.height).data; };
+  const plain = await shot(true), styled = await shot(false);
+  let diff = 0;
+  for (let n = 0; n < plain.length; n += 4) diff += Math.abs(plain[n] - styled[n]) + Math.abs(plain[n + 1] - styled[n + 1]) + Math.abs(plain[n + 2] - styled[n + 2]);
+  const lightAt = (d, fx, fy) => { let sum = 0, count = 0; const x0 = Math.floor(small.width * fx), y0 = Math.floor(small.height * fy); for (let y = y0; y < y0 + small.height * 0.08; y++) for (let x = x0; x < x0 + small.width * 0.08; x++) { const n = (y * small.width + x) * 4; sum += d[n] + d[n + 1] + d[n + 2]; count += 3; } return sum / count; };
+  const corners = (d) => (lightAt(d, 0, 0) + lightAt(d, 0.92, 0) + lightAt(d, 0, 0.92) + lightAt(d, 0.92, 0.92)) / 4;
+  return { changed: diff / (plain.length * 0.75) / 255, cornersPlain: corners(plain), cornersStyled: corners(styled) };
+};
+
 window.render = async (i) => {
   const at = (i * 1000) / fps;
   const s = T.scenes.findLast((x) => x.start <= at) || T.scenes[0];
@@ -258,6 +366,13 @@ window.render = async (i) => {
       if (kind === "wipe") { ctx.moveTo(0, 0); ctx.lineTo(q * W * 1.3, 0); ctx.lineTo(q * W * 1.3 - W * 0.3, H); ctx.lineTo(0, H); }
       else ctx.arc(W / 2, H / 2, q * Math.hypot(W, H) * 0.52, 0, Math.PI * 2);
       ctx.clip(); ctx.drawImage(layerB, 0, 0); ctx.restore();
+    } else if (kind === "dissolve") {
+      // One picture melts into the next, with a soft light of both at the middle.
+      place(layerA, {});
+      place(layerB, { alpha: q });
+      const bell = Math.sin(Math.PI * clamp(t / s.transitionMs));
+      ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = 0.26 * bell; ctx.filter = "blur(" + (U * 0.03).toFixed(1) + "px) brightness(1.1)";
+      ctx.drawImage(layerA, 0, 0); ctx.drawImage(layerB, 0, 0); ctx.restore();
     } else if (kind === "flash") {
       place(q < 0.5 ? layerA : layerB, {});
       ctx.fillStyle = "rgba(255, 255, 255, " + (1 - Math.abs(q - 0.5) * 2).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H);
@@ -269,6 +384,7 @@ window.render = async (i) => {
     await drawScene(gA, s, t);
     ctx.drawImage(layerA, 0, 0);
   }
+  lookUnderWords(at);
   drawCaption(T.captionList.find((c) => at >= c.start && at < c.end), at);
   if (T.progress) {
     ctx.fillStyle = "rgba(255, 255, 255, 0.22)"; ctx.fillRect(0, H - U * 0.008, W, U * 0.008);
@@ -277,10 +393,13 @@ window.render = async (i) => {
   // The reel opens from black and closes to black.
   const edge = Math.min(clamp(at / 300), clamp((T.total - at) / 350));
   if (edge < 1) { ctx.fillStyle = "rgba(0, 0, 0, " + (1 - edge).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H); }
+  lookOverAll(i);
   return canvas.toDataURL("image/jpeg", 0.93);
 };
 await document.fonts.ready;
 // Can this computer draw a script? A missing typeface draws every letter as the same empty box.
 ctx.font = "700 100px " + FONT;
 window.scriptOk = (a, b) => Math.abs(ctx.measureText(a).width - ctx.measureText(b).width) > 0.5 || Math.abs(ctx.measureText(a).width - ctx.measureText("\u0378").width) > 0.5;
+// The serif and the Sanskrit typeface really loaded (true when the reel does not ask for them).
+window.typeOk = () => !SERIF || (document.fonts.check('400 40px "Judson"') && document.fonts.check('400 40px "Tiro Devanagari Sanskrit"'));
 window.ready = true;

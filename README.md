@@ -69,7 +69,10 @@ apps it depends on what each app's sandbox allows, and Gemini's is the most limi
 | **Voice-over in six languages** | English, Hindi, Hinglish, Telugu, Tamil and Malayalam, each in its own script (Hinglish in Roman letters). Free voices, male and female. |
 | **Eight caption styles** | karaoke, pop, box, bar, outline, typewriter, marker, minimal. Every word is timed to the voice. |
 | **Pictures that move** | zoom in, zoom out, pan four ways, drift. |
-| **Eleven transitions** | cut, fade, slide four ways, zoom, blur, wipe, iris, flash. |
+| **Twelve transitions** | cut, fade, dissolve, slide four ways, zoom, blur, wipe, iris, flash. Each scene can set how long its transition lasts. |
+| **A cinematic look** | soft glow, darkened edges, film grain, a warm grade, floating dust or petals. Each part can be tuned or switched off. |
+| **Camera moves you aim** | start on a face and pull back to the whole painting, or travel from one point to another. |
+| **Serif and Sanskrit type** | a serif for Latin words and Tiro Devanagari for shlokas, both included. A verse keeps its line breaks. |
 | **Words on screen** | rise, pop, type or fade in. |
 | **Music** | your own track, lowered under the voice and faded out at the end. |
 | **Finds media for you** | searches two free libraries for pictures, clips and music, and writes the credits. |
@@ -122,7 +125,8 @@ reel-maker/
 │   │   ├── narrate.swift             voice on a Mac
 │   │   ├── narrate_edge.py           free neural voices
 │   │   └── lib/                      timing rules, drawing page, HDR table, browser
-│   └── selftest/                     test reels (English, Hindi, 2K)
+│   ├── assets/fonts/                 the serif and Sanskrit typefaces (open licence)
+│   └── selftest/                     test reels (English, Hindi, 2K, cinematic)
 ├── CHAT.md                           what an assistant in a chat app reads
 ├── chat/chat_video.py                the chat engine: one Python file
 └── examples/                         sample reels and their reel files
@@ -213,7 +217,10 @@ The agent will:
 | "an Instagram post" / "4 by 5" | 4:5 |
 | "5 by 4" | 5:4 |
 | "2K" / "sharper" | short side 1440 instead of 1080 |
-| "cinematic" | 24 frames a second |
+| "cinematic" / "devotional" / "like a film" | the cinematic look: glow, grain, warm grade, dust, serif type, slow dissolves; 24 frames a second |
+| "start on the face and pull back" | a camera move on that scene |
+| "with petals" / "no grain" / "warmer" | that part of the look changed |
+| "show the shloka" | the verse in Sanskrit type, line by line |
 | "smooth" / "60 fps" | 60 frames a second |
 | "HDR" | HLG, 10-bit |
 | "one word at a time captions" | the pop style |
@@ -317,7 +324,13 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 - One voice and one caption style per reel. Six languages: English, Hindi, Hinglish,
   Telugu, Tamil, Malayalam.
 - Offline voices on Windows and Linux.
+- No Sanskrit voice, and it cannot use your own recorded voice-over yet.
+- No pause after a line and no ambient sounds (a bell, a flute) yet.
+- A camera move is aimed by the agent looking at the picture; it does not find faces by itself.
 
 ## Licence
 
 MIT licence. See [SECURITY.md](SECURITY.md) for what the skill does on your computer.
+
+The two typefaces in `reel-maker/assets/fonts/` are not MIT: Judson and Tiro Devanagari
+Sanskrit are under the SIL Open Font License 1.1, and their licence texts sit beside them.

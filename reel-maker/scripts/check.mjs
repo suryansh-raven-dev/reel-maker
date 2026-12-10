@@ -46,6 +46,12 @@ if (voiced.length) {
   }
 }
 if (reel.credits?.files) add("credits", !!reel.credits.written && existsSync(reel.credits.written), `${reel.credits.files} borrowed file${reel.credits.files === 1 ? "" : "s"} credited in a credits file (${reel.credits.needed} require the credit to be shown)`);
+if (reel.look?.proof) {
+  const e = reel.look.effects, p = reel.look.proof;
+  add("look", p.changed > 0.01, `the ${reel.look.name} look is in the picture (it changes a frame by ${(p.changed * 100).toFixed(1)}% on average)`);
+  if (e.vignette > 0) add("look", p.cornersStyled < p.cornersPlain * 0.9 || p.cornersPlain < 12, `the corners are darkened (${p.cornersPlain.toFixed(0)} to ${p.cornersStyled.toFixed(0)} of 255)`);
+}
+if (reel.look?.type === "serif") add("look", reel.look.typeOk, "the serif and the Sanskrit typeface that come with the skill were used");
 add("scenes", reel.scenes.every((s) => s.dur >= 1200), `no scene is shorter than 1.2 seconds (shortest: ${(Math.min(...reel.scenes.map((s) => s.dur)) / 1000).toFixed(1)})`);
 add("file", statSync(reel.out).size > 20000, `file is ${(statSync(reel.out).size / 1048576).toFixed(1)} MB`);
 

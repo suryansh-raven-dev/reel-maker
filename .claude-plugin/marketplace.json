@@ -8,7 +8,7 @@
     {
       "name": "reel-maker",
       "source": "./reel-maker",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "description": "Makes vertical reels with voice-over in English or Hindi, captions, motion and transitions, in HD or 2K, 24 to 60 fps, SDR or HDR.",
       "license": "MIT",
       "keywords": ["reels", "shorts", "video", "captions", "voiceover", "hindi"]

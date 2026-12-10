@@ -1,0 +1,13 @@
+{
+  "title": "The right to the work",
+  "language": "en",
+  "look": "cinematic",
+  "effects": { "particles": "petals" },
+  "theme": { "accent": "#f2b84b" },
+  "captions": { "style": "minimal", "position": "bottom" },
+  "scenes": [
+    { "id": "verse", "text": "कर्मण्येवाधिकारस्ते\nमा फलेषु कदाचन", "textPosition": "middle", "seconds": 4.5, "media": "media/tall.jpg", "camera": { "from": { "x": 0.5, "y": 0.3, "zoom": 2 }, "to": "whole" } },
+    { "id": "meaning", "text": "Your right is to the work alone", "say": "You have a right to the work alone, never to its fruits.", "media": "media/wide.jpg", "fit": "contain", "camera": { "from": "left", "to": "right" }, "transitionSeconds": 1.6 },
+    { "id": "close", "text": "Bhagavad Gita 2.47", "textPosition": "middle", "seconds": 3 }
+  ]
+}

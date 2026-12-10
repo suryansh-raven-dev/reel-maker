@@ -57,6 +57,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the Tamil reel failed" }
           node reel-maker/scripts/make.mjs reel-maker/selftest/reel-hinglish.json --work work-hg --out hinglish.mp4
           if ($LASTEXITCODE -ne 0) { throw "the Hinglish reel failed" }
+      - name: Cinematic look, camera moves, Sanskrit type, dissolves
+        shell: pwsh
+        run: |
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-cinematic.json --work work-cine --out cinematic.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the cinematic reel failed" }
+          node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('reel-maker/selftest/reel-cinematic.json','utf8'));d.scenes[0].camera={from:'face',to:'whole'};fs.writeFileSync('reel-maker/selftest/bad-camera.json',JSON.stringify(d))"
+          node reel-maker/scripts/make.mjs reel-maker/selftest/bad-camera.json --work work-bad --out bad.mp4
+          if ($LASTEXITCODE -eq 0) { throw "a camera move to nowhere was accepted" }
+          Remove-Item reel-maker/selftest/bad-camera.json
+          $global:LASTEXITCODE = 0
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes
