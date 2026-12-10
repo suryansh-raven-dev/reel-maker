@@ -68,6 +68,25 @@ if (reel.brand?.watermark) {
   add("brand", !!reel.brand.proof && reel.brand.proof.changed > 0.01, `your ${what} ${reel.brand.logo && reel.brand.handle ? "are" : "is"} on the picture, ${reel.brand.watermark.replace("-", " ")} (it changes that corner by ${reel.brand.proof ? (reel.brand.proof.changed * 100).toFixed(0) : "?"}%)`);
 }
 if (reel.brand?.endCard) { const last = reel.scenes.at(-1); add("brand", !!last.endCard && last.dur >= 1500, `the reel closes on your end card (${(last.dur / 1000).toFixed(1)} seconds)`); }
+if (reel.graphics?.opener) add("brand", !!reel.scenes[0].opener && reel.graphics.opener >= 1000, `the reel opens on your logo and name (${(reel.graphics.opener / 1000).toFixed(1)} seconds)`);
+// Motion graphics: each kind is really on the picture. A frame is drawn with it and
+// without it, and the two must differ.
+const GRAPHICS = { callouts: ["callout", "callouts"], lowerThird: ["lower third", "lower thirds"], step: ["step number", "step numbers"], stat: ["counting number", "counting numbers"], quote: ["quote card", "quote cards"], cta: ["call to action", "calls to action"], icons: ["icon", "icons"], split: ["split scene's second picture", "split scenes' second pictures"] };
+for (const [kind, [what, many]] of Object.entries(GRAPHICS)) {
+  const seen = (reel.graphics?.proof || []).filter((x) => x.kind === kind);
+  if (!seen.length) continue;
+  const n = kind === "callouts" ? reel.graphics.callouts : kind === "icons" ? reel.graphics.icons : seen.length, missing = seen.filter((x) => !(x.changed > 0.0015));
+  add("graphics", !missing.length, missing.length
+    ? `the ${what} in scene ${missing.map((x) => `"${x.scene}"`).join(", ")} does not show on the picture`
+    : `${n} ${n === 1 ? `${what} is` : `${many} are`} on the picture (scene${seen.length === 1 ? "" : "s"} ${seen.map((x) => `"${x.scene}"`).join(", ")}; the least changes ${(Math.min(...seen.map((x) => x.changed)) * 100).toFixed(1)}% of its frame)`);
+}
+// A vertical reel plays under the apps' own buttons: nothing of ours may sit there.
+if (reel.safe) {
+  const z = reel.safe.zones, b = reel.safe.breaches, pc = (v) => `${Math.round(v * 100)}%`;
+  add("safe", !b.length, b.length
+    ? `under the apps' own buttons: ${b.map((x) => `${x.what} in scene "${x.scene}" reaches ${pc(x.by)} into the ${x.zone} edge`).join("; ")}. Move or shorten it, or set "safeZones": false if this reel is not for Shorts, Reels or TikTok`
+    : `words and marks stay clear of the apps' own buttons (${reel.safe.frames} frames held against the top ${pc(z.top)}, the bottom ${pc(z.bottom)} and the right ${pc(z.right)} of the lower half; published estimates, not the apps' own figures)`);
+}
 if (reel.cover?.designed) add("cover", !!reel.cover.file && existsSync(reel.cover.file) && statSync(reel.cover.file).size > 5000, "a designed cover with your title was written beside the reel");
 const held = reel.scenes.filter((s) => s.hold > 0);
 if (held.length) add("scenes", true, `${held.length} spoken scene${held.length === 1 ? " holds" : "s hold"} quiet after the voice (${[...new Set(held.map((s) => (s.hold / 1000).toFixed(1)))].join(", ")} seconds)`);
