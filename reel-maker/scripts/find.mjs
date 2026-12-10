@@ -4,7 +4,7 @@
 // Wikimedia Commons, and for music also the Internet Archive's copy of Free Music
 // Archive. Only licences that allow reuse in a public, edited video are
 // kept, and every file taken gets its credit written down.
-//   node find.mjs "<what to look for>" [--kind image|video|music] [--count 8] [--licence any|free] [--work <dir>]
+//   node find.mjs "<what to look for>" [--kind image|video|music|sound] [--count 8] [--licence any|free] [--work <dir>]
 //       searches, saves small previews and picks.html, lists the candidates. Takes nothing yet.
 //   node find.mjs --take <search folder> --pick 1,4 --out <media folder>
 //       downloads the chosen ones and records their credits in <media folder>/credits.json
@@ -18,12 +18,14 @@ import { parseArgs } from "./lib/cdp.mjs";
 const args = parseArgs(process.argv.slice(2));
 const die = (m, c = 1) => { console.error(m); process.exit(c); };
 const AGENT = "reel-maker/1.4 (free media search; https://github.com/suryansh-raven-dev/reel-maker)";
-const KINDS = ["image", "video", "music"];
+const KINDS = ["image", "video", "music", "sound"];
+// A sound is a short effect (a bell, a flute phrase, rain); music is a composed track.
+const isAudio = (kind) => kind === "music" || kind === "sound";
 // Licences that allow a public, edited video. "free" keeps only those with no conditions.
 const OPEN = { any: ["cc0", "pdm", "by", "by-sa"], free: ["cc0", "pdm"] };
 const LICENCE_NAME = { cc0: "CC0 (no conditions)", pdm: "Public domain", by: "CC BY (credit the author)", "by-sa": "CC BY-SA (credit the author; share the reel under the same licence)" };
 const TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "video/webm": ".webm", "video/ogg": ".ogv", "video/mp4": ".mp4", "application/ogg": ".ogv", "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/ogg": ".ogg", "audio/flac": ".flac", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/mp4": ".m4a" };
-const CAP = { image: 40, video: 120, music: 30 }; // megabytes
+const CAP = { image: 40, video: 120, music: 30, sound: 30 }; // megabytes
 const plain = (html) => String(html || "").replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, " ").trim();
 const slug = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "search";
 const get = async (url) => {
@@ -37,20 +39,20 @@ const SOURCE = { jamendo: "Jamendo", freesound: "Freesound", wikimedia_audio: "W
 const licenceOf = (url) => { const u = String(url || "").toLowerCase(); return /publicdomain\/zero/.test(u) ? "cc0" : /publicdomain\/mark/.test(u) ? "pdm" : /\/licenses\/by-sa\//.test(u) ? "by-sa" : /\/licenses\/by\//.test(u) ? "by" : null; };
 
 async function openverse(query, kind, licences, count) {
-  const path = kind === "music" ? "audio" : "images";
+  const path = isAudio(kind) ? "audio" : "images";
   const ask = (more) => get(`https://api.openverse.org/v1/${path}/?q=${encodeURIComponent(query)}&license=${licences.join(",")}&page_size=${Math.min(20, count * 2)}&mature=false${more}`);
   // For music, composed tracks come first; sound effects and field recordings only when there are none.
-  let d = await ask(kind === "music" ? "&category=music" : "");
-  if (kind === "music" && !(d.results || []).length) d = await ask("");
+  let d = await ask(kind === "music" ? "&category=music" : kind === "sound" ? "&category=sound_effect" : "");
+  if (isAudio(kind) && !(d.results || []).length) d = await ask("");
   return (d.results || []).map((r) => ({
-    library: kind === "music" && SOURCE[r.source] ? `${SOURCE[r.source]} (through Openverse)` : "Openverse", title: plain(r.title) || "Untitled", author: plain(r.creator) || "Unknown author", licence: r.license,
-    licenceUrl: r.license_url || "", page: r.foreign_landing_url || r.detail_url, url: r.url, preview: kind === "music" ? null : r.thumbnail,
+    library: isAudio(kind) && SOURCE[r.source] ? `${SOURCE[r.source]} (through Openverse)` : "Openverse", title: plain(r.title) || "Untitled", author: plain(r.creator) || "Unknown author", licence: r.license,
+    licenceUrl: r.license_url || "", page: r.foreign_landing_url || r.detail_url, url: r.url, preview: isAudio(kind) ? null : r.thumbnail,
     width: r.width || null, height: r.height || null, seconds: r.duration ? r.duration / 1000 : null, megabytes: r.filesize ? r.filesize / 1048576 : null,
   }));
 }
 
 async function commons(query, kind, licences, count) {
-  const type = kind === "video" ? "video" : kind === "music" ? "audio" : "bitmap";
+  const type = kind === "video" ? "video" : isAudio(kind) ? "audio" : "bitmap";
   const d = await get(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:${type} ${query}`)}&gsrnamespace=6&gsrlimit=${Math.min(30, count * 3)}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=500&iiextmetadatafilter=LicenseShortName|Artist|License|LicenseUrl&format=json&origin=*`);
   const pages = Object.values(d.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
   const out = [];
@@ -62,7 +64,7 @@ async function commons(query, kind, licences, count) {
     if (!licence || !licences.includes(licence)) continue;
     out.push({
       library: "Wikimedia Commons", title: plain(p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "")), author: plain(i.extmetadata?.Artist?.value) || "Unknown author", licence,
-      licenceUrl: i.extmetadata?.LicenseUrl?.value || "", page: i.descriptionurl, url: i.url, preview: kind === "music" ? null : i.thumburl || null,
+      licenceUrl: i.extmetadata?.LicenseUrl?.value || "", page: i.descriptionurl, url: i.url, preview: isAudio(kind) ? null : i.thumburl || null,
       width: i.width || null, height: i.height || null, seconds: i.duration || null, megabytes: i.size ? i.size / 1048576 : null,
     });
   }
@@ -103,8 +105,8 @@ async function download(url, file, kind) {
   if (!/^https:\/\//.test(r.url)) throw new Error("redirected to an insecure address");
   const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const ext = TYPES[type];
-  const want = kind === "music" ? /^audio|application\/ogg/ : kind === "video" ? /^video|application\/ogg/ : /^image/;
-  if (!ext || !want.test(type)) throw new Error(`it is "${type || "unknown"}", not ${kind === "music" ? "audio" : `a ${kind}`}`);
+  const want = isAudio(kind) ? /^audio|application\/ogg/ : kind === "video" ? /^video|application\/ogg/ : /^image/;
+  if (!ext || !want.test(type)) throw new Error(`it is "${type || "unknown"}", not ${isAudio(kind) ? "audio" : `a ${kind}`}`);
   const cap = CAP[kind] * 1048576;
   if (Number(r.headers.get("content-length") || 0) > cap) throw new Error(`larger than ${CAP[kind]} MB`);
   let got = 0;
@@ -140,7 +142,7 @@ if (args.take) {
 
 const query = args._.join(" ").trim();
 const kind = args.kind || "image";
-if (!query) die('usage: find.mjs "<what to look for>" [--kind image|video|music] [--count 8] [--licence any|free] [--work <dir>]', 2);
+if (!query) die('usage: find.mjs "<what to look for>" [--kind image|video|music|sound] [--count 8] [--licence any|free] [--work <dir>]', 2);
 if (!KINDS.includes(kind)) die(`--kind: "${kind}" is not one of: ${KINDS.join(", ")}`, 2);
 const licences = OPEN[args.licence || "any"];
 if (!licences) die('--licence is "any" (default: also licences that ask for credit) or "free" (no conditions at all)', 2);
@@ -149,7 +151,7 @@ const count = Math.max(1, Math.min(12, Number(args.count || 8)));
 const results = await Promise.allSettled([kind === "video" ? Promise.resolve([]) : openverse(query, kind, licences, count), commons(query, kind, licences, count), ...(kind === "music" ? [freeMusicArchive(query, licences, count)] : [])]);
 for (const r of results) if (r.status === "rejected") console.error(`note: one library did not answer (${r.reason.message})`);
 // Take turns between the libraries, drop what is too small or too big to use.
-const lists = results.map((r) => (r.status === "fulfilled" ? r.value : [])).map((list) => list.filter((c) => c.url && (kind === "music" || !c.width || Math.min(c.width, c.height) >= (kind === "video" ? 360 : 700)) && (kind === "music" || !c.width || c.width / c.height <= 2.4) && (!c.megabytes || c.megabytes <= CAP[kind]) && (kind !== "video" || !c.seconds || c.seconds >= 3) && (kind !== "music" || !c.seconds || c.seconds >= 15)));
+const lists = results.map((r) => (r.status === "fulfilled" ? r.value : [])).map((list) => list.filter((c) => c.url && (isAudio(kind) || !c.width || Math.min(c.width, c.height) >= (kind === "video" ? 360 : 700)) && (isAudio(kind) || !c.width || c.width / c.height <= 2.4) && (!c.megabytes || c.megabytes <= CAP[kind]) && (kind !== "video" || !c.seconds || c.seconds >= 3) && (kind !== "music" || !c.seconds || c.seconds >= 15) && (kind !== "sound" || !c.seconds || c.seconds <= 60)));
 const items = [];
 for (let i = 0; items.length < count && lists.some((l) => l[i]); i++) for (const l of lists) if (l[i] && items.length < count) items.push(l[i]);
 if (!items.length) die(`Nothing reusable found for "${query}" (${kind}). Try plainer or broader words, in English.`, 3);
@@ -165,7 +167,7 @@ await Promise.all(items.map(async (c, i) => {
 }));
 writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: slug(query), items }, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
+writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${isAudio(kind) && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
 items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);

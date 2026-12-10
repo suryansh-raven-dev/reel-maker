@@ -1,5 +1,16 @@
 # Changes
 
+## 1.6.0
+
+- Your own recorded voice on any scene (`voice`), trimmed and levelled, with captions
+  timed by line (`lineStarts` for exact starts).
+- A Sanskrit option (`"language": "sa"`). No free Sanskrit voice exists, so the Hindi
+  voice reads it and the plan asks for a recording instead.
+- `hold`: quiet after a spoken line, per scene or for the whole reel.
+- `sounds`: a built-in bell or drone, or your own file, at a scene or a moment.
+- The search finds short sounds (`--kind sound`).
+- A still picture with a camera move may be held longer before the plan asks about it.
+
 ## 1.5.0
 
 - A cinematic look, `"look": "cinematic"`: soft glow, darkened edges, film grain, a warm

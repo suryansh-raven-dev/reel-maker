@@ -74,6 +74,8 @@ apps it depends on what each app's sandbox allows, and Gemini's is the most limi
 | **Camera moves you aim** | start on a face and pull back to the whole painting, or travel from one point to another. |
 | **Serif and Sanskrit type** | a serif for Latin words and Tiro Devanagari for shlokas, both included. A verse keeps its line breaks. |
 | **Words on screen** | rise, pop, type or fade in. |
+| **Your own voice** | a recording per scene instead of the made voice, with captions timed to it by line. |
+| **Quiet and sounds** | a hold after a line, and a bell, a drone or your own sound at any moment. |
 | **Music** | your own track, lowered under the voice and faded out at the end. |
 | **Finds media for you** | searches two free libraries for pictures, clips and music, and writes the credits. |
 | **Asks when it is short** | before making anything it says what the reel lacks, so the agent can ask you. |
@@ -220,6 +222,9 @@ The agent will:
 | "cinematic" / "devotional" / "like a film" | the cinematic look: glow, grain, warm grade, dust, serif type, slow dissolves; 24 frames a second |
 | "start on the face and pull back" | a camera move on that scene |
 | "with petals" / "no grain" / "warmer" | that part of the look changed |
+| "use my recording for the verse" + a file | your voice on that scene, captions from the words you give |
+| "pause after each line" | a hold of quiet after the voice |
+| "a bell at the start" / "a drone under the verse" | that sound, placed there |
 | "show the shloka" | the verse in Sanskrit type, line by line |
 | "smooth" / "60 fps" | 60 frames a second |
 | "HDR" | HLG, 10-bit |
@@ -324,8 +329,12 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 - One voice and one caption style per reel. Six languages: English, Hindi, Hinglish,
   Telugu, Tamil, Malayalam.
 - Offline voices on Windows and Linux.
-- No Sanskrit voice, and it cannot use your own recorded voice-over yet.
-- No pause after a line and no ambient sounds (a bell, a flute) yet.
+- No Sanskrit voice: a shloka needs your own recording. The Hindi voice can read it, but
+  mispronounces it.
+- Captions on your own recording are timed by line and length, not by listening. Give
+  the second each line starts when one drifts.
+- The built-in bell and drone are simple tones. A real bell or flute is found with the
+  search, or is your own file.
 - A camera move is aimed by the agent looking at the picture; it does not find faces by itself.
 
 ## Licence

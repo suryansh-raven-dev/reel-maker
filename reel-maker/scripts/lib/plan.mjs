@@ -23,23 +23,28 @@ export function frameOf(spec) {
 }
 export const FPS = [24, 30, 60];
 export const RANGES = ["sdr", "hdr"];
-export const LANGUAGES = { en: "English", hi: "Hindi", hinglish: "Hinglish", te: "Telugu", ta: "Tamil", ml: "Malayalam" };
+export const LANGUAGES = { en: "English", hi: "Hindi", hinglish: "Hinglish", te: "Telugu", ta: "Tamil", ml: "Malayalam", sa: "Sanskrit" };
 // The script each language is written in, a letter of it to test the typefaces with, and the voice's own language.
 // Hinglish is Hindi and English mixed, written in Roman letters and read by the Hindi voice.
 export const SCRIPTS = {
   hi: { name: "Devanagari", test: /[\u0900-\u097f]/, sample: ["\u0915", "\u0907"] },
+  sa: { name: "Devanagari", test: /[\u0900-\u097f]/, sample: ["\u0915", "\u0907"] },
   te: { name: "Telugu", test: /[\u0c00-\u0c7f]/, sample: ["\u0c15", "\u0c07"] },
   ta: { name: "Tamil", test: /[\u0b80-\u0bff]/, sample: ["\u0b95", "\u0b87"] },
   ml: { name: "Malayalam", test: /[\u0d00-\u0d7f]/, sample: ["\u0d15", "\u0d07"] },
 };
-export const VOICE_LANGUAGE = { hinglish: "hi" };
+// There is no free Sanskrit voice: the Hindi voice reads it, and the reel asks for a recording instead.
+export const VOICE_LANGUAGE = { hinglish: "hi", sa: "hi" };
+// Sounds the skill can make by itself, with no file.
+export const BUILT_IN_SOUNDS = ["bell", "drone"];
+export const HOLD_MAX = 8;
 const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
 export const TRANSITIONS = ["cut", "fade", "dissolve", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
 // A look is a set of defaults; "effects" turns each part up, down or off.
 export const LOOKS = {
-  plain: { effects: { glow: 0, vignette: 0, grain: 0, grade: "none", particles: "none" }, type: "sans", transition: "fade", textAnimation: "rise" },
-  cinematic: { effects: { glow: 0.6, vignette: 0.6, grain: 0.4, grade: "warm", particles: "dust" }, type: "serif", transition: "dissolve", textAnimation: "fade" },
+  plain: { effects: { glow: 0, vignette: 0, grain: 0, grade: "none", particles: "none" }, type: "sans", transition: "fade", textAnimation: "rise", hold: 0 },
+  cinematic: { effects: { glow: 0.6, vignette: 0.6, grain: 0.4, grade: "warm", particles: "dust" }, type: "serif", transition: "dissolve", textAnimation: "fade", hold: 0.5 },
 };
 export const GRADES = ["none", "warm", "gold", "cool"];
 export const PARTICLES = ["none", "dust", "petals"];
@@ -127,10 +132,26 @@ export function specProblems(spec, base) {
     if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
     else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
     ids.add(s.id);
-    if (!s.say && !s.text) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text")`);
-    if (s.say && script && !script.test.test(s.say)) out.push(`${name}: a ${LANGUAGES[language]} reel is spoken from ${script.name} script; "say" has none`);
-    if (s.say && language === "en" && INDIC.test(s.say)) out.push(`${name}: "say" is in an Indian script but the reel's language is English; set "language" to ${Object.keys(SCRIPTS).join(", ")} or hinglish`);
-    if (s.say && language === "hinglish" && !/[a-z]/i.test(s.say)) out.push(`${name}: a Hinglish reel is written in Roman letters ("Subah uthte hi paani piyo"); for Devanagari set "language": "hi"`);
+    if (!s.say && !s.text && !s.voice) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text")`);
+    if (s.voice !== undefined) {
+      // The person's own recording for this scene. Its words ("say") are only for the captions, in any script.
+      if (typeof s.voice !== "string" || /^[a-z]+:\/\//i.test(s.voice)) out.push(`${name}: voice is a recording on this computer, such as "voice/verse.m4a"`);
+      else {
+        const file = mediaPath(s.voice, base);
+        if (!existsSync(file) || !statSync(file).isFile()) out.push(`${name}: voice recording not found: ${s.voice}`);
+        else if (!AUDIO_TYPES.includes(extname(file).toLowerCase())) out.push(`${name}: ${s.voice} is not a sound file (${AUDIO_TYPES.join(" ")})`);
+      }
+      if (s.lineStarts !== undefined) {
+        const lines = String(s.say || "").split("\n").filter((l) => l.trim()).length;
+        if (!Array.isArray(s.lineStarts) || !s.lineStarts.every((n, k) => typeof n === "number" && n >= 0 && (k === 0 || n > s.lineStarts[k - 1]))) out.push(`${name}: lineStarts are the seconds into the recording at which each line of "say" starts, rising: [0, 2.4, 5.1]`);
+        else if (s.lineStarts.length !== lines) out.push(`${name}: lineStarts has ${s.lineStarts.length} times but "say" has ${lines} line${lines === 1 ? "" : "s"} (separate lines with \\n)`);
+      }
+    } else if (s.lineStarts !== undefined) out.push(`${name}: lineStarts times the captions of your own recording; it needs "voice"`);
+    if (s.hold !== undefined && !(typeof s.hold === "number" && s.hold >= 0 && s.hold <= HOLD_MAX)) out.push(`${name}: hold is the quiet seconds after the voice, from 0 to ${HOLD_MAX}`);
+    if (s.voice) { /* any script: the voice is the person's own */ }
+    else if (s.say && script && !script.test.test(s.say)) out.push(`${name}: a ${LANGUAGES[language]} reel is spoken from ${script.name} script; "say" has none`);
+    if (!s.voice && s.say && language === "en" && INDIC.test(s.say)) out.push(`${name}: "say" is in an Indian script but the reel's language is English; set "language" to ${Object.keys(SCRIPTS).join(", ")} or hinglish`);
+    if (!s.voice && s.say && language === "hinglish" && !/[a-z]/i.test(s.say)) out.push(`${name}: a Hinglish reel is written in Roman letters ("Subah uthte hi paani piyo"); for Devanagari set "language": "hi"`);
     one(`${name} motion`, s.motion, MOTIONS);
     one(`${name} transition`, s.transition, TRANSITIONS);
     one(`${name} textAnimation`, s.textAnimation, TEXT_ANIMATIONS);
@@ -156,6 +177,24 @@ export function specProblems(spec, base) {
       }
     }
   });
+  if (spec.hold !== undefined && !(typeof spec.hold === "number" && spec.hold >= 0 && spec.hold <= HOLD_MAX)) out.push(`hold is the quiet seconds after each spoken line, from 0 to ${HOLD_MAX}`);
+  if (spec.sounds !== undefined) {
+    if (!Array.isArray(spec.sounds)) out.push('sounds: write it as a list, such as [{ "sound": "bell", "at": "verse" }]');
+    else spec.sounds.forEach((x, k) => {
+      const tag = `sound ${k + 1}`;
+      if (!x || typeof x !== "object") return out.push(`${tag}: write it as { "sound": "bell", "at": "verse" } or { "file": "sounds/flute.mp3", "at": 4.5 }`);
+      if (!!x.sound === !!x.file) out.push(`${tag}: give either "sound" (${BUILT_IN_SOUNDS.join(", ")}) or "file" (your own sound)`);
+      if (x.sound !== undefined && !BUILT_IN_SOUNDS.includes(x.sound)) out.push(`${tag}: "${x.sound}" is not one of: ${BUILT_IN_SOUNDS.join(", ")}`);
+      if (x.file !== undefined) {
+        if (typeof x.file !== "string" || /^[a-z]+:\/\//i.test(x.file)) out.push(`${tag}: file is a sound on this computer, not a web address`);
+        else { const file = mediaPath(x.file, base); if (!existsSync(file) || !statSync(file).isFile()) out.push(`${tag}: file not found: ${x.file}`); else if (!AUDIO_TYPES.includes(extname(file).toLowerCase())) out.push(`${tag}: ${x.file} is not a sound file (${AUDIO_TYPES.join(" ")})`); }
+      }
+      if (typeof x.at === "string" ? !spec.scenes.some((s) => s.id === x.at) : !(typeof x.at === "number" && x.at >= 0)) out.push(`${tag}: "at" is a scene's id (the sound starts with that scene) or seconds from the reel's start`);
+      if (x.offset !== undefined && typeof x.offset !== "number") out.push(`${tag}: offset is seconds after "at" (negative for before)`);
+      if (x.volume !== undefined && !(typeof x.volume === "number" && x.volume > 0 && x.volume <= 1)) out.push(`${tag}: volume is above 0 and at most 1`);
+      if (x.seconds !== undefined && !(typeof x.seconds === "number" && x.seconds >= 0.5 && x.seconds <= 60)) out.push(`${tag}: seconds is how long the sound lasts, from 0.5 to 60`);
+    });
+  }
   if (spec.music?.file) {
     const file = mediaPath(spec.music.file, base);
     if (!existsSync(file)) out.push(`music: file not found: ${spec.music.file}`);
@@ -168,6 +207,27 @@ export function specProblems(spec, base) {
 // How long the voice will take, before there is a voice: for planning only.
 export const estimateMs = (say, language) => Math.round((words(say).length / (language === "en" ? 2.6 : 2.3)) * 1000) + 250;
 
+// Word times for a person's own recording, which has no word marks of its own. Lines of
+// "say" start where lineStarts says, or share the recording by their length; inside a
+// line each word takes time by its length, and a comma or a full stop takes a little more.
+export function spreadWords(say, ms, lineStarts) {
+  const weight = (w) => letters(w) + (/[,;:]$/.test(w) ? 2 : /[.!?।॥]["')]?$/.test(w) ? 4 : 0) + 1;
+  const lines = String(say || "").split("\n").map(words).filter((l) => l.length);
+  const all = lines.reduce((n, l) => n + l.reduce((m, w) => m + weight(w), 0), 0) || 1;
+  const usable = Math.max(200, ms - 150);
+  const out = [];
+  let at = 0;
+  lines.forEach((line, i) => {
+    const size = line.reduce((m, w) => m + weight(w), 0);
+    const start = lineStarts ? Math.min(usable, lineStarts[i] * 1000) : at;
+    const end = lineStarts ? (i + 1 < lines.length ? Math.min(usable, lineStarts[i + 1] * 1000) : usable) : at + (size / all) * usable;
+    let run = 0;
+    line.forEach((text, k) => { out.push({ text, ms: Math.round(start + (run / size) * (end - start) * (lineStarts ? 0.92 : 1)), ...(k === line.length - 1 && i < lines.length - 1 ? { br: true } : {}) }); run += weight(text); });
+    at = end;
+  });
+  return out;
+}
+
 // Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.
 export function buildTimeline(spec, narration) {
   let at = 0;
@@ -175,19 +235,22 @@ export function buildTimeline(spec, narration) {
   const lengths = [];
   const scenes = spec.scenes.map((s, i) => {
     const voiced = narration?.[s.id];
-    const audioMs = s.say ? (voiced ? voiced.ms : estimateMs(s.say, spec.language || "en")) : 0;
-    const dur = s.say ? LEAD_MS + audioMs + TAIL_MS : Math.round((s.seconds || SILENT_MS / 1000) * 1000);
+    const spoken = !!(s.say || s.voice);
+    const audioMs = spoken ? (voiced ? voiced.ms : estimateMs(s.say || "", spec.language || "en")) : 0;
+    // A hold is quiet time after the voice, so a line can land before the next one starts.
+    const hold = spoken ? Math.round((s.hold ?? spec.hold ?? look.hold) * 1000) : 0;
+    const dur = spoken ? LEAD_MS + audioMs + TAIL_MS + hold : Math.round((s.seconds || SILENT_MS / 1000) * 1000);
     const transition = i === 0 ? "cut" : s.transition || look.transition;
     lengths.push(dur);
     // A transition never takes more than 6 tenths of the scene it leaves or the scene it enters.
     const asked = s.transitionSeconds ? s.transitionSeconds * 1000 : transition === "dissolve" ? DISSOLVE_MS : TRANSITION_MS;
     const room = Math.round(Math.min(dur, lengths[i - 1] ?? dur) * (s.transitionSeconds || transition === "dissolve" ? 0.6 : 0.4));
     const scene = {
-      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, voiceAt: s.say ? at + LEAD_MS : null,
+      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, own: !!s.voice, voiceAt: spoken ? at + LEAD_MS : null,
       say: s.say || "", text: s.text || "", textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
       motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs: transition === "cut" ? 0 : Math.min(asked, room),
       camera: s.camera && s.media ? { from: cameraPoint(s.camera.from), to: cameraPoint(s.camera.to) } : null,
-      words: voiced ? voiced.words.map((w) => ({ text: w.text, at: at + LEAD_MS + w.ms })) : [],
+      words: voiced ? voiced.words.map((w) => ({ text: w.text, at: at + LEAD_MS + w.ms, ...(w.br ? { br: true } : {}) })) : [],
       audio: voiced?.file || null,
     };
     at += dur;
@@ -210,12 +273,12 @@ export function buildCaptions(timeline, styleId) {
       const len = letters(cur.map((x) => x.text).join(" ")) + 1 + letters(w.text);
       if (cur.length && (cur.length >= style.words || len > style.chars)) flush();
       cur.push(w);
-      if (/[.!?।]["')]?$/.test(w.text)) flush();
+      if (w.br || /[.!?।॥]["')]?$/.test(w.text)) flush();
     }
     flush();
     // A lone last word reads badly: give it to the group before when that fits.
     for (let i = groups.length - 1; i > 0; i--) {
-      if (groups[i].length === 1 && style.words > 1 && groups[i - 1].length > 2 && !/[.!?।]["')]?$/.test(groups[i - 1].at(-1).text)) groups[i].unshift(groups[i - 1].pop());
+      if (groups[i].length === 1 && style.words > 1 && groups[i - 1].length > 2 && !groups[i - 1].at(-1).br && !/[.!?।॥]["')]?$/.test(groups[i - 1].at(-1).text)) groups[i].unshift(groups[i - 1].pop());
     }
     const voiceEnd = scene.voiceAt + scene.audioMs;
     groups.forEach((g, i) => out.push({ scene: scene.id, start: g[0].at, end: i + 1 < groups.length ? groups[i + 1][0].at : Math.min(scene.end, voiceEnd + 250), words: g }));
@@ -241,12 +304,15 @@ export function shortfalls(spec, timeline, media) {
   for (const s of timeline.scenes) {
     const m = media[s.id];
     if (!m) continue;
-    if (m.kind === "image" && s.dur > STILL_MAX_MS) ask.push(`Scene "${s.id}" holds one still picture for ${(s.dur / 1000).toFixed(1)} seconds. Ask for a second picture or a video clip for it, or shorten what is said.`);
+    if (m.kind === "image" && s.dur > (s.camera ? STILL_MAX_MS * 2 : STILL_MAX_MS)) ask.push(`Scene "${s.id}" holds one still picture for ${(s.dur / 1000).toFixed(1)} seconds. Ask for a second picture or a video clip for it, or shorten what is said.`);
     if (m.kind === "video" && m.seconds && m.seconds * 1000 < s.dur - 400) ask.push(`Scene "${s.id}" runs ${(s.dur / 1000).toFixed(1)} seconds but its clip is ${m.seconds.toFixed(1)} seconds: the last frame will freeze. Ask for a longer clip or shorten what is said.`);
     const need = s.fit === "contain" ? size.W : Math.max(size.W, size.H * (m.width / m.height));
     if (m.width && Math.min(m.width, m.height) < 0.5 * Math.min(size.W, size.H)) ask.push(`Scene "${s.id}": the ${m.kind} is only ${m.width} x ${m.height} and will look soft at ${size.name}. Ask for a larger one.`);
     else if (m.width && m.width < need * 0.6) note.push(`Scene "${s.id}": the ${m.kind} (${m.width} x ${m.height}) is enlarged to fill the frame; "fit": "contain" would keep it sharp.`);
   }
+  // Sanskrit read by a Hindi voice is mispronounced; only a recording gets it right.
+  const read = (spec.scenes || []).filter((s) => s.say && !s.voice && (spec.language === "sa"));
+  if (read.length) ask.push(`${read.length} Sanskrit scene${read.length === 1 ? " is" : "s are"} read by the Hindi voice (${read.map((s) => s.id).join(", ")}): there is no free Sanskrit voice, and it will mispronounce a shloka. Ask for the person's own recording of each ("voice").`);
   const secs = timeline.total / 1000;
   if (secs < 7) ask.push(`The reel is only ${secs.toFixed(0)} seconds. Ask what else it should say, or add scenes.`);
   if (size.shape !== "9:16") { /* the Shorts and Reels length limits are for vertical video */ }

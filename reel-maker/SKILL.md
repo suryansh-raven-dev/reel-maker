@@ -78,6 +78,10 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "start on the face, pull back", "move across the painting" | a `camera` move on that scene |
 | "petals", "floating dust", "no grain", "warmer" | `effects` |
 | "a shloka", "a verse", Sanskrit words on screen | `text` in Devanagari with `\n` between its lines, `"type": "serif"` |
+| gives a recording of their own voice | that scene's `voice`, with the words in `say` for captions (see "Voice, quiet and sounds") |
+| "Sanskrit", a shloka to be spoken | their own recording; `"language": "sa"` only if they accept the Hindi voice reading it |
+| "let it breathe", "a pause after the line", "slower" | `hold` |
+| "a bell", "a drone", "a flute here" | `sounds` |
 | "slower transitions", "softer" | `"transition": "dissolve"` and `transitionSeconds` |
 | "smooth", "60 fps" | `"fps": 60` |
 | "HDR" | `"range": "hdr"` and tell them: HDR here is standard pictures placed in HLG with highlights lifted; it plays as HDR on phones, and looks best shot-for-HDR only if their own clips were |
@@ -120,6 +124,29 @@ keep `plain` (the default) for explainers.
   not hold one still picture past 6.5 seconds without a camera move.
 - With grain on, the file's rate is capped so it stays a sensible size.
 
+## Voice, quiet and sounds
+
+- **Their own recording.** A scene takes `"voice": "voice/verse.m4a"` instead of the made
+  voice. Quiet is trimmed from both ends and it is brought to the level of the other
+  voices. Write the words they speak in `say` (any script) to get captions; leave `say`
+  out for no captions. A recording has no word marks, so captions are timed by length:
+  put `\n` between the lines of `say`, and when a line drifts, give `lineStarts`, the
+  seconds into their file at which each line begins (`[0, 3.4]`). Ask them for these, or
+  for a recording with a clear pause between lines; you cannot hear it.
+- **Sanskrit.** There is no free Sanskrit voice. Ask for their own recording of a
+  shloka. `"language": "sa"` lets the Hindi voice read Devanagari, and the plan then
+  tells you to ask for a recording, because that voice mispronounces Sanskrit. A reel can
+  mix: the verse in their voice, the meaning in a made English or Hindi voice.
+- **Holds.** `hold` is quiet seconds after a spoken line, on one scene or for the whole
+  reel (0 to 8; the cinematic look uses 0.5). Give a verse 1.5 to 2.
+- **Sounds.** `"sounds": [{ "sound": "bell", "at": "verse", "offset": 0.3 }]` places a
+  sound at a scene's start (or at a number of seconds). `bell` and `drone` are made by
+  the skill; `"file"` takes their own sound, or one found with `find.mjs --kind sound`.
+  `volume` (default 0.6) and `seconds` shape it. Sounds are not lowered under the voice:
+  put a bell in a silent scene or in a hold, and keep a drone under a voice at 0.25 or
+  less. The built-in sounds are simple, made from pure tones; say so, and offer a found
+  or recorded one when they matter.
+
 ## Finding media
 
 `find.mjs` searches Openverse and Wikimedia Commons: free, no account, no key. For music
@@ -131,7 +158,7 @@ downloads the track there themself and it is used as their own file.
 
 1. Search, one scene's subject at a time, in plain English words:
    `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs "waterfall in forest" --kind video`
-   (`--kind image`, `video` or `music`; `--licence free` for files with no conditions at
+   (`--kind image`, `video`, `music` or `sound`, a short effect such as a bell; `--licence free` for files with no conditions at
    all). It saves small previews and lists the candidates. Nothing is taken yet.
 2. Look at the previews yourself (read the preview files) and drop the ones that do not
    fit the scene, are poor, or show identifiable private people.

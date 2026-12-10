@@ -67,6 +67,13 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw "a camera move to nowhere was accepted" }
           Remove-Item reel-maker/selftest/bad-camera.json
           $global:LASTEXITCODE = 0
+      - name: Own recording, hold, bell and drone
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=180:d=3.6" -af "tremolo=f=5:d=0.7,adelay=500:all=1,apad=pad_dur=0.7" reel-maker/selftest/media/own-voice.wav
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-quiet.json --work work-quiet --out quiet.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the reel with a recording and sounds failed" }
+          Remove-Item reel-maker/selftest/media/own-voice.wav
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes
