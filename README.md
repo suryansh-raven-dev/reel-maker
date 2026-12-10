@@ -247,7 +247,12 @@ on music.
 
 ## The voice, and what "nothing paid" means
 
-- **On a Mac**, English uses a natural voice installed on the computer. Nothing leaves it.
+- **The default voice is a deep, calm male voice at a slow narration pace**, in every
+  language: Christopher in English, Madhur in Hindi and Hinglish, Mohan in Telugu,
+  Valluvar in Tamil, Midhun in Malayalam. Ask for "a female voice", "a faster voice" or
+  any voice by name to change it.
+- **On a Mac**, English uses a natural voice installed on the computer when it has a male
+  one (or when you ask for a Mac voice). Nothing leaves it.
 - **Hindi, Hinglish, Telugu, Tamil, Malayalam, and every voice on Windows and Linux**, uses Microsoft's free read-aloud
   voices through the open-source `edge-tts` package. It needs internet and sends only the
   narration text. There is no account, key or bill.
@@ -262,7 +267,7 @@ on music.
 | **Two sizes** | HD (short side 1080) or 2K (short side 1440), in every shape. |
 | **Three speeds** | 24 (film look), 30 (standard) or 60 (smooth) frames a second. |
 | **SDR and HDR** | SDR plays everywhere. HDR is HLG, 10-bit, for phones that show it. |
-| **Voice-over in six languages** | English, Hindi, Hinglish, Telugu, Tamil and Malayalam, each in its own script (Hinglish in Roman letters). Free voices, male and female. |
+| **Voice-over in six languages** | English, Hindi, Hinglish, Telugu, Tamil and Malayalam, each in its own script (Hinglish in Roman letters). Free voices, male and female; a deep, slow male voice unless you ask otherwise. |
 | **Eight caption styles** | karaoke, pop, box, bar, outline, typewriter, marker, minimal. Every word is timed to the voice. |
 | **Pictures that move** | zoom in, zoom out, pan four ways, drift. |
 | **Twelve transitions** | cut, fade, dissolve, slide four ways, zoom, blur, wipe, iris, flash. Each scene can set how long its transition lasts. |

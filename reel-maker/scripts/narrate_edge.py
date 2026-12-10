@@ -21,7 +21,8 @@ try:
 except ImportError:
     sys.exit("The edge-tts package is missing. Install uv (https://docs.astral.sh/uv/) or run: pip install edge-tts==7.4.2")
 
-DEFAULT_VOICE = {"en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural", "te": "te-IN-ShrutiNeural", "ta": "ta-IN-PallaviNeural", "ml": "ml-IN-SobhanaNeural"}
+# The default is a deep, calm male voice in each language: the lowest-pitched free one, measured.
+DEFAULT_VOICE = {"en": "en-US-ChristopherNeural", "hi": "hi-IN-MadhurNeural", "te": "te-IN-MohanNeural", "ta": "ta-IN-ValluvarNeural", "ml": "ml-IN-MidhunNeural"}
 
 
 def fail(message, code=1):
@@ -63,9 +64,11 @@ def align(tokens, marks):
     return times
 
 
-async def render(text, voice, rate, path):
+async def render(text, voice, rate, pitch, path):
     percent = round((rate - 1) * 100)
     options = {"rate": f"{percent:+d}%"}
+    if pitch:
+        options["pitch"] = f"{round(pitch):+d}Hz"
     try:
         talk = edge_tts.Communicate(text, voice, boundary="WordBoundary", **options)
     except TypeError:  # older releases report word marks by default
@@ -112,7 +115,7 @@ async def main():
         path = work / "audio" / name
         tokens = scene["say"].split()
         try:
-            marks = await render(" ".join(spoken(scene["say"], respell)), voice, float(spec.get("rate", 1)), path)
+            marks = await render(" ".join(spoken(scene["say"], respell)), voice, float(spec.get("rate") or 1), float(spec.get("pitch") or 0), path)
         except Exception as error:  # offline, or the service changed
             fail(f'Scene "{scene["id"]}": the voice service did not answer ({error}). Check the connection; if it persists, update edge-tts.')
         ms = length_ms(path)

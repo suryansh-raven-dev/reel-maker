@@ -11,6 +11,7 @@ struct Scene: Decodable { let id: String; let say: String }
 struct Spec: Decodable {
   let voice: String?
   let rate: Float?
+  let pitch: Float?
   let pronounce: [String: String]?
   let language: String?
   let offline: Bool?
@@ -30,6 +31,11 @@ let listing = natural.map { "  \($0.identifier)  (\($0.name), \($0.language))" }
 let howTo = "Install one in System Settings > Accessibility > Read & Speak > System voice (pick a Siri voice once; it stays installed)."
 
 let args = CommandLine.arguments
+// The default voice is a male one: this prints the natural male voice for a language, or nothing.
+if let i = args.firstIndex(of: "--male"), i + 1 < args.count {
+  if let v = natural.first(where: { $0.language.hasPrefix(args[i + 1]) && $0.gender == .male }) { print(v.identifier) }
+  exit(0)
+}
 if args.contains("--voices") {
   print(natural.isEmpty ? "No natural voice installed. \(howTo)" : listing)
   exit(0)
@@ -58,7 +64,8 @@ if let wanted = spec.voice {
 } else {
   let inLang = { (v: AVSpeechSynthesisVoice) in v.language.hasPrefix(lang) }
   let preferred = lang == "en" ? natural.first(where: { $0.identifier == "com.apple.siri.natural.Martha" }) : nil
-  guard let v = preferred ?? natural.first(where: inLang) ?? (spec.offline == true ? all.first(where: inLang) : nil) else {
+  let male = natural.first(where: { inLang($0) && $0.gender == .male })
+  guard let v = male ?? preferred ?? natural.first(where: inLang) ?? (spec.offline == true ? all.first(where: inLang) : nil) else {
     fail("No natural \(lang) voice installed. \(howTo)", 3)
   }
   voice = v
@@ -78,6 +85,8 @@ func utterance(_ text: String) -> AVSpeechUtterance {
   let u = AVSpeechUtterance(attributedString: attributed)
   u.voice = voice
   u.rate = AVSpeechUtteranceDefaultSpeechRate * (spec.rate ?? 1.0)
+  // "pitch" is in Hz, as the neural voices take it; here it becomes a share of a male voice's pitch.
+  u.pitchMultiplier = max(0.5, min(2.0, 1.0 + (spec.pitch ?? 0) / 120.0))
   return u
 }
 

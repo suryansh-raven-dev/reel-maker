@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs, findBrowser } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -210,16 +210,20 @@ if (spoken.length) {
   const groups = new Map();
   for (const s of spoken) {
     const who = s.speaker ? spec.speakers[s.speaker] : null;
-    const set = who ? (typeof who === "string" ? { voice: who, rate: spec.rate } : { voice: who.voice, rate: who.rate ?? spec.rate }) : { voice: spec.voice, rate: spec.rate };
+    // Nobody chose a voice: a deep male one, slow and a little low. A named voice keeps its own pitch.
+    const rate = spec.rate ?? VOICE_DEFAULT.rate;
+    const set = who ? (typeof who === "string" ? { voice: who, rate, pitch: spec.pitch ?? 0 } : { voice: who.voice, rate: who.rate ?? rate, pitch: who.pitch ?? spec.pitch ?? 0 }) : { voice: spec.voice, rate, pitch: spec.pitch ?? (spec.voice ? 0 : VOICE_DEFAULT.pitch) };
     if (!groups.has(s.speaker)) groups.set(s.speaker, { ...set, scenes: [] });
     groups.get(s.speaker).scenes.push({ id: s.id, say: s.say });
   }
-  let natural = null;
+  let natural = null, male = null, neural = null;
   const macHasNatural = () => (natural ??= /\S/.test((spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout || "").replace(/No natural voice.*/s, "")));
+  const macHasMale = () => (male ??= /\S/.test(spawnSync("swift", [join(here, "narrate.swift"), "--male", "en"], { encoding: "utf8" }).stdout || ""));
+  const neuralReady = () => (neural ??= has("uv") || spawnSync(has("python3") ? "python3" : "python", ["-c", "import edge_tts"], { stdio: "ignore" }).status === 0);
   const names = [];
   for (const [who, g] of groups) {
     const tag = who ? `-${who}` : "", label = who ? ` (${who})` : "";
-    const job = JSON.stringify({ voice: g.voice, rate: g.rate, language: VOICE_LANGUAGE[language] || language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: g.scenes });
+    const job = JSON.stringify({ voice: g.voice, rate: g.rate, pitch: g.pitch, language: VOICE_LANGUAGE[language] || language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: g.scenes });
     const jobFile = join(work, `voiced${tag}.json`), kept = join(work, `narration${tag}.json`);
     let made = null;
     // Words that did not change since the last run keep their voice: a revision does not wait for it again.
@@ -230,7 +234,8 @@ if (spoken.length) {
     else {
       rmSync(kept, { force: true });
       writeFileSync(jobFile, job);
-      const macNatural = process.platform === "darwin" && !/Neural$/.test(g.voice || "") && (g.voice || spec.offline || (language === "en" && macHasNatural()));
+      const macNatural = process.platform === "darwin" && !/Neural$/.test(g.voice || "") && (g.voice || spec.offline || (language === "en" && macHasNatural() && (macHasMale() || !neuralReady())));
+      if (macNatural && !g.voice && !macHasMale()) console.log(`\nnote: no male voice is installed on this Mac${spec.offline ? "" : " and the free neural voices are not set up"}, so the Mac's own voice is used. For the deep male default, ${spec.offline ? 'drop "offline"' : "run the setup"}, or install a male Siri voice in System Settings.`);
       if (macNatural) step(`voice${label} (on this Mac)`, "swift", [join(here, "narrate.swift"), jobFile, work]);
       else { const [cmd, argv] = edge([jobFile, work]); step(`voice${label} (neural)`, cmd, argv); }
       made = JSON.parse(readFileSync(join(work, "narration.json"), "utf8"));

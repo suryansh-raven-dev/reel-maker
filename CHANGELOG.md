@@ -1,5 +1,12 @@
 # Changes
 
+## 1.8.1
+
+- **The default voice is a deep, calm male voice at a slow narration pace**, in every
+  language (Christopher, Madhur, Mohan, Valluvar, Midhun), a little slower and lower than
+  the voice's own. `rate` and the new `pitch` change it; a voice named in the reel keeps
+  its own pitch. On a Mac, a male Siri voice is used when one is installed.
+
 ## 1.8.0
 
 For people who run a channel.
