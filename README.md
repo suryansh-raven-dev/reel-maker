@@ -18,11 +18,16 @@ https://github.com/user-attachments/assets/5c5725c9-3553-434b-a4fc-32ee7b46cb68
 
 https://github.com/user-attachments/assets/a02a3f5c-eda7-4293-b4a2-9dabb0d752d1
 
-Press play: all three have sound. The first two players show smaller standard copies; the
+**Calm, in the default voice** · [full HD file](examples/slow-down.mp4) · [reel file](examples/slow-down.json) · [cover](examples/slow-down-cover.jpg) · [credits](examples/slow-down-credits.txt)
+
+https://github.com/user-attachments/assets/815c6c8b-870b-401d-9af9-99fbff95f621
+
+Press play: all four have sound. The first two players show smaller standard copies; the
 linked files are the full ones. Their photos, the painting and the music were found by the
 skill's own search, under licences with no conditions (CC0 and public domain), and are
 credited. In the devotional sample the verse is shown, not spoken: a shloka needs your
-own voice.
+own voice. The calm sample is what you get when you name no voice: a deep, slow male
+voice.
 
 ## Use it in a chat app (ChatGPT, Claude, Gemini)
 
