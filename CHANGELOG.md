@@ -1,5 +1,10 @@
 # Changes
 
+## 1.3.0
+
+- Four more languages: Hinglish (Roman letters, read by the Hindi voice), Telugu, Tamil
+  and Malayalam, each with free male and female voices and captions in its own script.
+
 ## 1.1.1
 
 - New samples made from real photos and music found by the skill's own search, with

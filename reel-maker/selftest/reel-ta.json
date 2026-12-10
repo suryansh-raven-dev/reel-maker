@@ -1,0 +1,9 @@
+{
+  "language": "ta",
+  "fps": 24,
+  "captions": { "style": "box" },
+  "scenes": [
+    { "id": "one", "text": "காலை பழக்கம்", "say": "காலையில் எழுந்தவுடன் ஒரு டம்ளர் தண்ணீர் குடியுங்கள்.", "media": "media/tall.jpg" },
+    { "id": "two", "say": "நாளை முதல் தொடங்குங்கள்.", "media": "media/wide.jpg", "transition": "fade" }
+  ]
+}

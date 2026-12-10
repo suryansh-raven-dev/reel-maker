@@ -7,7 +7,7 @@ Microsoft's service, so it needs internet and sends the narration text (only
 the text) to Microsoft. Run by make.mjs:
     uv run --with edge-tts==7.4.2 narrate_edge.py <voiced.json> <workdir>
     python narrate_edge.py <voiced.json> <workdir>    (after: pip install edge-tts==7.4.2)
-    python narrate_edge.py --voices                   list the English and Hindi voices
+    python narrate_edge.py --voices                   list the English, Hindi, Telugu, Tamil and Malayalam voices
 """
 import asyncio
 import json
@@ -21,7 +21,7 @@ try:
 except ImportError:
     sys.exit("The edge-tts package is missing. Install uv (https://docs.astral.sh/uv/) or run: pip install edge-tts==7.4.2")
 
-DEFAULT_VOICE = {"en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural"}
+DEFAULT_VOICE = {"en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural", "te": "te-IN-ShrutiNeural", "ta": "ta-IN-PallaviNeural", "ml": "ml-IN-SobhanaNeural"}
 
 
 def fail(message, code=1):
@@ -91,7 +91,7 @@ def length_ms(path):
 async def main():
     if "--voices" in sys.argv:
         for v in await edge_tts.list_voices():
-            if v["Locale"].startswith(("en-", "hi-")):
+            if v["Locale"].startswith(("en-", "hi-", "te-", "ta-", "ml-")):
                 print(f'  {v["ShortName"]}  ({v["Gender"]}, {v["Locale"]})')
         return
     if len(sys.argv) < 3:

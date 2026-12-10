@@ -10,7 +10,7 @@ const layerA = new OffscreenCanvas(W, H), layerB = new OffscreenCanvas(W, H);
 const gA = layerA.getContext("2d"), gB = layerB.getContext("2d");
 
 const theme = T.theme;
-const FONT = (theme.font ? JSON.stringify(theme.font) + ", " : "") + '"Inter", "SF Pro Display", "Segoe UI", "Helvetica Neue", "Noto Sans", "Kohinoor Devanagari", "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Lohit Devanagari", system-ui, sans-serif';
+const FONT = (theme.font ? JSON.stringify(theme.font) + ", " : "") + '"Inter", "SF Pro Display", "Segoe UI", "Helvetica Neue", "Noto Sans", "Kohinoor Devanagari", "Noto Sans Devanagari", "Kohinoor Telugu", "Noto Sans Telugu", "Tamil Sangam MN", "Noto Sans Tamil", "Malayalam Sangam MN", "Noto Sans Malayalam", "Nirmala UI", "Mangal", "Lohit Devanagari", "Lohit Telugu", "Lohit Tamil", "Lohit Malayalam", system-ui, sans-serif';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const easeOut = (p) => 1 - Math.pow(1 - clamp(p), 3);
 const easeInOut = (p) => { p = clamp(p); return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; };
@@ -280,7 +280,7 @@ window.render = async (i) => {
   return canvas.toDataURL("image/jpeg", 0.93);
 };
 await document.fonts.ready;
-// Can this computer draw Devanagari? A missing typeface draws every letter as the same empty box.
+// Can this computer draw a script? A missing typeface draws every letter as the same empty box.
 ctx.font = "700 100px " + FONT;
-window.devanagariOk = Math.abs(ctx.measureText("\u0915").width - ctx.measureText("\u0907").width) > 0.5 || Math.abs(ctx.measureText("\u0915").width - ctx.measureText("\u0378").width) > 0.5;
+window.scriptOk = (a, b) => Math.abs(ctx.measureText(a).width - ctx.measureText(b).width) > 0.5 || Math.abs(ctx.measureText(a).width - ctx.measureText("\u0378").width) > 0.5;
 window.ready = true;

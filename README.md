@@ -40,7 +40,7 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 | **Two sizes** | HD (short side 1080) or 2K (short side 1440), in every shape. |
 | **Three speeds** | 24 (film look), 30 (standard) or 60 (smooth) frames a second. |
 | **SDR and HDR** | SDR plays everywhere. HDR is HLG, 10-bit, for phones that show it. |
-| **Voice-over in two languages** | English and Hindi, spoken from Devanagari. Free voices, several to choose from. |
+| **Voice-over in six languages** | English, Hindi, Hinglish, Telugu, Tamil and Malayalam, each in its own script (Hinglish in Roman letters). Free voices, male and female. |
 | **Eight caption styles** | karaoke, pop, box, bar, outline, typewriter, marker, minimal. Every word is timed to the voice. |
 | **Pictures that move** | zoom in, zoom out, pan four ways, drift. |
 | **Eleven transitions** | cut, fade, slide four ways, zoom, blur, wipe, iris, flash. |
@@ -59,7 +59,7 @@ search, under licences with no conditions (CC0 and public domain), and are credi
 | A Chromium browser, hidden | draws every frame on a canvas: pictures, motion, transitions, text, captions |
 | ffmpeg | reads your pictures and clips, encodes the video, mixes the sound |
 | A Mac's own voices | English voice-over, made on the computer |
-| edge-tts (through `uv`) | free neural voices: Hindi everywhere, and English on Windows and Linux |
+| edge-tts (through `uv`) | free neural voices: the Indian languages everywhere, and English on Windows and Linux |
 | Openverse, Wikimedia Commons | free libraries the search tool looks in; no account or key |
 
 ## How it is put together
@@ -130,7 +130,7 @@ You need four things on the computer.
 | Chrome, Edge, Brave or Chromium | usually there already | usually there already | `sudo apt install chromium` |
 | uv (for the free neural voices) | `brew install uv` | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
 
-For Hindi on Linux also install a Devanagari typeface: `sudo apt install fonts-noto-core`.
+For the Indian languages on Linux also install their typefaces: `sudo apt install fonts-noto-core`.
 
 Then, in Claude Code:
 
@@ -162,6 +162,8 @@ Claude will:
 | Say | You get |
 |---|---|
 | "in Hindi" / write to it in Hindi | Hindi voice, Devanagari captions and words |
+| "in Hinglish" | Hindi voice, captions in Roman letters ("Kal se start karo") |
+| "in Telugu" / "in Tamil" / "in Malayalam" | that language's voice, captions in its own letters |
 | "square" / "for the feed" | 1:1 |
 | "widescreen" / "a YouTube video" | 16:9 |
 | "an Instagram post" / "4 by 5" | 4:5 |
@@ -213,7 +215,7 @@ on music.
 ## The voice, and what "nothing paid" means
 
 - **On a Mac**, English uses a natural voice installed on the computer. Nothing leaves it.
-- **Hindi, and every voice on Windows and Linux**, uses Microsoft's free read-aloud
+- **Hindi, Hinglish, Telugu, Tamil, Malayalam, and every voice on Windows and Linux**, uses Microsoft's free read-aloud
   voices through the open-source `edge-tts` package. It needs internet and sends only the
   narration text. There is no account, key or bill.
 - **Fully offline** is possible on a Mac; the offline Hindi voice is basic.
@@ -246,7 +248,7 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 | "No Chromium browser found" | install Chrome, or set `DEMO_BROWSER` to your browser's program file |
 | "The edge-tts package is missing" | install `uv`, or run `pip install edge-tts` |
 | "the voice service did not answer" | check the internet connection and run again |
-| Hindi words show as empty boxes / "no typeface for Devanagari" | Linux: `sudo apt install fonts-noto-core` |
+| Words show as empty boxes / "no typeface for Devanagari" (or Telugu, Tamil, Malayalam) | Linux: `sudo apt install fonts-noto-core` |
 | "The HDR picture could not be encoded" | your ffmpeg lacks HEVC; ask for SDR, or install a full ffmpeg build |
 | HDR looks washed out | the player or app does not show HDR; watch it on a phone, or ask for SDR |
 | "Nothing reusable found" in a search | use plainer, broader English words |
@@ -258,7 +260,7 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 - Product and feature teasers
 - Quotes and facts
 - Travel and photo stories
-- Lessons and explainers, in English or Hindi
+- Lessons and explainers, in English or an Indian language
 - Announcements and event recaps
 
 ## What it cannot do yet
@@ -266,7 +268,8 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 - HDR is made from standard pictures placed in HLG with highlights gently lifted. It is
   real HDR video, but it does not add detail your pictures never had.
 - It does not post to YouTube or Instagram. You upload the file yourself.
-- One voice and one caption style per reel. English and Hindi only.
+- One voice and one caption style per reel. Six languages: English, Hindi, Hinglish,
+  Telugu, Tamil, Malayalam.
 - Offline voices on Windows and Linux.
 
 ## Credit and licence

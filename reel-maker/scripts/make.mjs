@@ -13,7 +13,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, specProblems, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -102,7 +102,7 @@ if (spoken.length) {
   const neuralNamed = /Neural$/.test(spec.voice || "");
   const macNatural = process.platform === "darwin" && !neuralNamed && (spec.voice || spec.offline || (language === "en" && /\S/.test(spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout.replace(/No natural voice.*/s, ""))));
   if (spec.offline && process.platform !== "darwin") die('"offline": true needs a Mac for now: on Windows and Linux the voice is the free neural one, which needs internet.');
-  writeFileSync(voiced, JSON.stringify({ voice: spec.voice, rate: spec.rate, language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: spoken }));
+  writeFileSync(voiced, JSON.stringify({ voice: spec.voice, rate: spec.rate, language: VOICE_LANGUAGE[language] || language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: spoken }));
   if (macNatural) step("voice (on this Mac)", "swift", [join(here, "narrate.swift"), voiced, work]);
   else { const [cmd, argv] = edge([voiced, work]); step("voice (neural)", cmd, argv); }
   const made = JSON.parse(readFileSync(join(work, "narration.json"), "utf8"));
@@ -171,7 +171,8 @@ await cdp.send("Page.navigate", { url: `http://127.0.0.1:${server.address().port
 let ready = false;
 for (let i = 0; i < 400 && !ready; i++) { ready = await cdp.evaluate("window.ready === true").catch(() => false); if (!ready) await new Promise((r) => setTimeout(r, 50)); }
 if (!ready) { await shutdown(cdp, child, profile); die("The drawing page did not start."); }
-if (language === "hi" && !(await cdp.evaluate("window.devanagariOk"))) { await shutdown(cdp, child, profile); die("This computer has no typeface for Devanagari, so Hindi words would show as empty boxes. Install one (Linux: apt install fonts-noto-core; or download Noto Sans Devanagari) and run again."); }
+const script = SCRIPTS[language];
+if (script && !(await cdp.evaluate(`window.scriptOk(${JSON.stringify(script.sample[0])}, ${JSON.stringify(script.sample[1])})`))) { await shutdown(cdp, child, profile); die(`This computer has no typeface for ${script.name}, so ${LANGUAGES[language]} words would show as empty boxes. Install one (Linux: apt install fonts-noto-core; or download Noto Sans ${script.name}) and run again.`); }
 const captionFit = await cdp.evaluate("window.captionFit()");
 
 const silent = join(work, "picture.mp4");
