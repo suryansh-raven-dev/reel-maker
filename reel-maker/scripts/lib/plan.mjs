@@ -23,7 +23,17 @@ export function frameOf(spec) {
 }
 export const FPS = [24, 30, 60];
 export const RANGES = ["sdr", "hdr"];
-export const LANGUAGES = { en: "English", hi: "Hindi" };
+export const LANGUAGES = { en: "English", hi: "Hindi", hinglish: "Hinglish", te: "Telugu", ta: "Tamil", ml: "Malayalam" };
+// The script each language is written in, a letter of it to test the typefaces with, and the voice's own language.
+// Hinglish is Hindi and English mixed, written in Roman letters and read by the Hindi voice.
+export const SCRIPTS = {
+  hi: { name: "Devanagari", test: /[\u0900-\u097f]/, sample: ["\u0915", "\u0907"] },
+  te: { name: "Telugu", test: /[\u0c00-\u0c7f]/, sample: ["\u0c15", "\u0c07"] },
+  ta: { name: "Tamil", test: /[\u0b80-\u0bff]/, sample: ["\u0b95", "\u0b87"] },
+  ml: { name: "Malayalam", test: /[\u0d00-\u0d7f]/, sample: ["\u0d15", "\u0d07"] },
+};
+export const VOICE_LANGUAGE = { hinglish: "hi" };
+const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
 export const TRANSITIONS = ["cut", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
 export const TEXT_ANIMATIONS = ["rise", "pop", "type", "fade", "none"];
@@ -52,7 +62,6 @@ export const SILENT_MS = 2600; // a scene with nothing said
 export const STILL_MAX_MS = 6500; // one still picture held longer than this drags
 export const LIMITS = { shorts: 180, reels: 90 }; // seconds
 
-const DEVANAGARI = /[ऀ-ॿ]/;
 const words = (s) => String(s || "").trim().split(/\s+/).filter(Boolean);
 export const letters = (s) => [...String(s || "")].length;
 export const kindOf = (file) => (IMAGE_TYPES.includes(extname(file).toLowerCase()) ? "image" : VIDEO_TYPES.includes(extname(file).toLowerCase()) ? "video" : null);
@@ -73,15 +82,16 @@ export function specProblems(spec, base) {
   one("captions.position", spec.captions?.position, POSITIONS);
   if (!Array.isArray(spec.scenes) || !spec.scenes.length) return [...out, "scenes: a reel needs at least one scene"];
   const ids = new Set();
-  const hindi = (spec.language || "en") === "hi";
+  const language = spec.language || "en", script = SCRIPTS[language];
   spec.scenes.forEach((s, i) => {
     const name = `scene ${i + 1}${s.id ? ` ("${s.id}")` : ""}`;
     if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
     else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
     ids.add(s.id);
     if (!s.say && !s.text) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text")`);
-    if (s.say && hindi && !DEVANAGARI.test(s.say)) out.push(`${name}: a Hindi reel is spoken from Devanagari script; "say" has none`);
-    if (s.say && !hindi && DEVANAGARI.test(s.say)) out.push(`${name}: "say" is in Devanagari but the reel's language is English; set "language": "hi"`);
+    if (s.say && script && !script.test.test(s.say)) out.push(`${name}: a ${LANGUAGES[language]} reel is spoken from ${script.name} script; "say" has none`);
+    if (s.say && language === "en" && INDIC.test(s.say)) out.push(`${name}: "say" is in an Indian script but the reel's language is English; set "language" to ${Object.keys(SCRIPTS).join(", ")} or hinglish`);
+    if (s.say && language === "hinglish" && !/[a-z]/i.test(s.say)) out.push(`${name}: a Hinglish reel is written in Roman letters ("Subah uthte hi paani piyo"); for Devanagari set "language": "hi"`);
     one(`${name} motion`, s.motion, MOTIONS);
     one(`${name} transition`, s.transition, TRANSITIONS);
     one(`${name} textAnimation`, s.textAnimation, TEXT_ANIMATIONS);
@@ -107,7 +117,7 @@ export function specProblems(spec, base) {
 }
 
 // How long the voice will take, before there is a voice: for planning only.
-export const estimateMs = (say, language) => Math.round((words(say).length / (language === "hi" ? 2.3 : 2.6)) * 1000) + 250;
+export const estimateMs = (say, language) => Math.round((words(say).length / (language === "en" ? 2.6 : 2.3)) * 1000) + 250;
 
 // Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.
 export function buildTimeline(spec, narration) {

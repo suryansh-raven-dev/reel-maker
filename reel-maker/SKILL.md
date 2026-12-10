@@ -29,14 +29,16 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 ## Steps
 
 1. **Understand the ask.** From the user's words work out: the subject and the point of
-   the reel, the language (English or Hindi), about how long (default 20 to 40 seconds),
+   the reel, the language (English, Hindi, Hinglish, Telugu, Tamil or Malayalam), about how long (default 20 to 40 seconds),
    and which pictures or clips they gave (file paths). Take defaults for the rest:
    shape `9:16`, `hd`, `30` fps, `sdr`, captions `karaoke`. Pick the shape from where it
    will be posted when they say (table below). Use `2k`, `60`, `hdr` or another caption
    style only when asked. Do not interview the user; ask only what you cannot decide.
 2. **Write the script as scenes.** One idea per scene, one or two short sentences each
    (3 to 5 seconds). Open with a hook in the first scene. End with one thing to do or
-   remember. For Hindi write `say` in Devanagari; on-screen `text` too. Give each scene a
+   remember. Write `say` and on-screen `text` in the language's own script: Devanagari for
+   Hindi, Telugu, Tamil or Malayalam script for those, and Roman letters for Hinglish
+   ("Subah uthte hi paani piyo"). Give each scene a
    short on-screen `text` only when it adds something the voice does not.
 3. **Write the reel file** (`<name>.json`) next to the user's media. Put each picture or
    clip on the scene it illustrates. Vary `motion` and `transition`; do not use the same
@@ -76,6 +78,8 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "smooth", "60 fps" | `"fps": 60` |
 | "HDR" | `"range": "hdr"` and tell them: HDR here is standard pictures placed in HLG with highlights lifted; it plays as HDR on phones, and looks best shot-for-HDR only if their own clips were |
 | "Hindi", writes in Hindi | `"language": "hi"`, script in Devanagari |
+| "Hinglish", writes Hindi in Roman letters mixed with English | `"language": "hinglish"`, script in Roman letters |
+| "Telugu" / "Tamil" / "Malayalam", or writes in one | `"language": "te"` / `"ta"` / `"ml"`, script in that language's letters |
 | "no voice" | leave `say` out and give each scene `text` and `seconds` |
 | "with music" | they must give an audio file they have the right to use; set `music.file` |
 | "bigger captions one word at a time" | `"captions": { "style": "pop" }` |

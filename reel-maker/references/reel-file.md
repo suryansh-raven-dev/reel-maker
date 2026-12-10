@@ -29,7 +29,7 @@ One JSON file describes a reel. Paths are relative to the file.
 
 | Field | Meaning |
 |---|---|
-| `language` | `en` (default) or `hi`. Hindi is spoken from Devanagari. |
+| `language` | `en` (default), `hi` Hindi, `hinglish`, `te` Telugu, `ta` Tamil, `ml` Malayalam. Each is spoken from its own script; Hinglish from Roman letters, by the Hindi voice. |
 | `shape` | `9:16` vertical (default), `16:9` wide, `1:1` square, `4:5` portrait, `5:4` landscape |
 | `size` | the short side: `hd` 1080 (default) or `2k` 1440. So 9:16 is 1080 x 1920 or 1440 x 2560; 16:9 is 1920 x 1080 or 2560 x 1440; 1:1 is 1080 or 1440 square; 4:5 is 1080 x 1350 or 1440 x 1800; 5:4 is 1350 x 1080 or 1800 x 1440 |
 | `fps` | `24`, `30` (default) or `60` |
@@ -69,3 +69,9 @@ One JSON file describes a reel. Paths are relative to the file.
 - Say numbers as words the voice can read ("three", "तीन").
 - Hindi: full Devanagari, with the danda (।) to end sentences. English words inside Hindi
   speech are better written in Devanagari ("रील", "वीडियो").
+- Hinglish: Roman letters, the way people type it ("Kal se start karo"). The Hindi voice
+  reads it. If it says a word wrong, add that word to `respell` with its Devanagari
+  spelling (`"respell": { "aadat": "आदत" }`): the caption keeps the Roman word.
+- Telugu, Tamil, Malayalam: the language's own letters throughout. Default voices are
+  Shruti (Telugu), Pallavi (Tamil) and Sobhana (Malayalam); `make.mjs --voices` lists the
+  male ones.
