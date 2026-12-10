@@ -5,6 +5,12 @@
 - Four more languages: Hinglish (Roman letters, read by the Hindi voice), Telugu, Tamil
   and Malayalam, each with free male and female voices and captions in its own script.
 
+## 1.2.0
+
+- Chat mode: paste the repository link and drop clips in ChatGPT, Claude or Gemini. The
+  assistant follows `CHAT.md` and edits them with `chat/chat_video.py` (Python, Pillow
+  and ffmpeg): shapes, trims, transitions, titles, captions, zooms, music.
+
 ## 1.1.1
 
 - New samples made from real photos and music found by the skill's own search, with
