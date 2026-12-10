@@ -76,6 +76,7 @@ apps it depends on what each app's sandbox allows, and Gemini's is the most limi
 | **Words on screen** | rise, pop, type or fade in. |
 | **Your own voice** | a recording per scene instead of the made voice, with captions timed to it by line. |
 | **Quiet and sounds** | a hold after a line, and a bell, a drone or your own sound at any moment. |
+| **Prompts for AI pictures** | one prompt per scene, all sharing one style line and fixed descriptions of who returns. You make the pictures in any image tool. |
 | **Music** | your own track, lowered under the voice and faded out at the end. |
 | **Finds media for you** | searches two free libraries for pictures, clips and music, and writes the credits. |
 | **Asks when it is short** | before making anything it says what the reel lacks, so the agent can ask you. |
@@ -225,6 +226,7 @@ The agent will:
 | "use my recording for the verse" + a file | your voice on that scene, captions from the words you give |
 | "pause after each line" | a hold of quiet after the voice |
 | "a bell at the start" / "a drone under the verse" | that sound, placed there |
+| "write image prompts for the scenes" | a prompts sheet: one style, one prompt per scene, sized and shaped for the reel |
 | "show the shloka" | the verse in Sanskrit type, line by line |
 | "smooth" / "60 fps" | 60 frames a second |
 | "HDR" | HLG, 10-bit |
@@ -329,6 +331,8 @@ Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker
 - One voice and one caption style per reel. Six languages: English, Hindi, Hinglish,
   Telugu, Tamil, Malayalam.
 - Offline voices on Windows and Linux.
+- It writes prompts for pictures but makes no pictures: you run them in an image tool
+  yourself and save the results.
 - No Sanskrit voice: a shloka needs your own recording. The Hindi voice can read it, but
   mispronounces it.
 - Captions on your own recording are timed by line and length, not by listening. Give

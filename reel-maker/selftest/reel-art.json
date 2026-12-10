@@ -1,0 +1,19 @@
+{
+  "title": "The right to the work",
+  "language": "en",
+  "look": "cinematic",
+  "captions": { "style": "minimal", "position": "bottom" },
+  "art": {
+    "style": "Soft Indian miniature painting, warm gold and saffron, gentle dawn light, calm and devotional",
+    "avoid": "no modern objects",
+    "subjects": {
+      "krishna": "Krishna, deep blue skin, peacock feather in his crown, yellow silk",
+      "arjuna": "Arjuna, a young warrior prince in golden armour, hands folded"
+    }
+  },
+  "scenes": [
+    { "id": "verse", "text": "कर्मण्येवाधिकारस्ते\nमा फलेषु कदाचन", "textPosition": "middle", "seconds": 5, "art": "{krishna} holding the reins of a chariot with white horses, seen from the side", "media": "media/tall.jpg", "camera": { "from": { "x": 0.5, "y": 0.3, "zoom": 2.4 }, "to": "whole" } },
+    { "id": "meaning", "text": "Your right is to the work alone", "say": "You have a right to the work alone, never to its fruits.", "art": "{arjuna} listening to {krishna} on the battlefield at dawn", "media": "media/art-meaning.png" },
+    { "id": "close", "text": "Bhagavad Gita 2.47", "textPosition": "middle", "seconds": 3 }
+  ]
+}

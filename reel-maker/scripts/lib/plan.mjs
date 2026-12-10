@@ -100,7 +100,8 @@ export const kindOf = (file) => (IMAGE_TYPES.includes(extname(file).toLowerCase(
 export const mediaPath = (file, base) => (isAbsolute(file) ? file : resolve(base, file));
 
 // Everything wrong with a reel file, in the person's words. Empty when it is ready.
-export function specProblems(spec, base) {
+// "pending": true lets a picture that is still to be made from its prompt be missing.
+export function specProblems(spec, base, { pending = false } = {}) {
   const out = [];
   const one = (label, value, list) => {
     if (value !== undefined && !list.includes(value)) out.push(`${label}: "${value}" is not one of: ${list.join(", ")}`);
@@ -166,17 +167,37 @@ export function specProblems(spec, base) {
       else for (const k of ["from", "to"]) { const bad = cameraProblem(s.camera[k]); if (bad) out.push(`${name}: camera.${k}: ${bad}`); }
       if (s.camera && !s.media) out.push(`${name}: a camera move needs a picture or a video ("media")`);
     }
+    if (s.art !== undefined) {
+      // What an image maker should draw for this scene; the reel's one style line is added to it.
+      if (typeof s.art !== "string" || !s.art.trim() || letters(s.art) > 400) out.push(`${name}: art says in a sentence or two what the picture shows (400 characters at most)`);
+      else {
+        if (!spec.art?.style) out.push(`${name}: art needs the reel's one style line: "art": { "style": "..." } at the top`);
+        for (const m of s.art.matchAll(/\{([^}]*)\}/g)) if (!(spec.art?.subjects || {})[m[1]]) out.push(`${name}: art names {${m[1]}}, which is not in art.subjects`);
+        if (!s.media) out.push(`${name}: say where the picture will be saved, such as "media": "media/${s.id || "scene"}.png"`);
+        else if (kindOf(s.media) !== "image") out.push(`${name}: a picture made from a prompt is saved as an image (${s.media} is not one)`);
+      }
+    }
     if (s.transitionSeconds !== undefined && !(typeof s.transitionSeconds === "number" && s.transitionSeconds >= TRANSITION_RANGE[0] && s.transitionSeconds <= TRANSITION_RANGE[1])) out.push(`${name}: transitionSeconds is from ${TRANSITION_RANGE[0]} to ${TRANSITION_RANGE[1]}`);
     if (s.transitionSeconds !== undefined && (i === 0 || s.transition === "cut")) out.push(`${name}: transitionSeconds needs a transition; ${i === 0 ? "the first scene has none" : "a cut has no length"}`);
     if (s.media) {
       if (/^[a-z]+:\/\//i.test(s.media)) out.push(`${name}: media must be a file on this computer, not a web address`);
       else {
         const file = mediaPath(s.media, base);
-        if (!existsSync(file) || !statSync(file).isFile()) out.push(`${name}: media file not found: ${s.media}`);
+        if ((!existsSync(file) || !statSync(file).isFile()) && s.art) { if (!pending) out.push(`${name}: its picture is not made yet (${s.media}). Make it from the prompts sheet (make.mjs <reel.json> --prompts) and save it under that name`); }
+        else if (!existsSync(file) || !statSync(file).isFile()) out.push(`${name}: media file not found: ${s.media}`);
         else if (!kindOf(file)) out.push(`${name}: ${s.media} is not a picture (${IMAGE_TYPES.join(" ")}) or a video (${VIDEO_TYPES.join(" ")})`);
       }
     }
   });
+  if (spec.art !== undefined) {
+    const a = spec.art;
+    if (!a || typeof a !== "object" || typeof a.style !== "string" || !a.style.trim()) out.push('art: give one style line every picture shares: { "style": "soft watercolour, warm gold and saffron, gentle morning light" }');
+    else {
+      if (letters(a.style) > 300) out.push("art.style: keep the style line under 300 characters");
+      if (a.avoid !== undefined && (typeof a.avoid !== "string" || letters(a.avoid) > 200)) out.push("art.avoid: what no picture should have, in under 200 characters");
+      if (a.subjects !== undefined && (!a.subjects || typeof a.subjects !== "object" || Array.isArray(a.subjects) || !Object.entries(a.subjects).every(([k, v]) => /^[a-z0-9-]+$/.test(k) && typeof v === "string" && v.trim() && letters(v) <= 300))) out.push('art.subjects: a name in small letters for each person or thing that returns, with its fixed description: { "krishna": "Krishna, blue skin, peacock feather, yellow silk" }');
+    }
+  }
   if (spec.hold !== undefined && !(typeof spec.hold === "number" && spec.hold >= 0 && spec.hold <= HOLD_MAX)) out.push(`hold is the quiet seconds after each spoken line, from 0 to ${HOLD_MAX}`);
   if (spec.sounds !== undefined) {
     if (!Array.isArray(spec.sounds)) out.push('sounds: write it as a list, such as [{ "sound": "bell", "at": "verse" }]');
@@ -226,6 +247,28 @@ export function spreadWords(say, ms, lineStarts) {
     at = end;
   });
   return out;
+}
+
+// The prompts sheet: one prompt per scene that asks for a picture, each made of what the
+// scene shows, the reel's one style line, the frame's shape, and where to leave room for
+// words. It makes no pictures; the person takes each prompt to an image maker.
+export const ART_AVOID = "no text, no letters, no captions, no watermark, no border, no frame";
+export function artPrompts(spec, timeline) {
+  const frame = frameOf(spec), a = spec.art || {};
+  const tall = frame.H > frame.W, shape = frame.shape, kindWord = frame.H === frame.W ? "square" : tall ? "portrait" : "landscape";
+  const captions = (spec.captions?.style || "karaoke") !== "none" ? spec.captions?.position || "bottom" : null;
+  const band = { top: "the top third", middle: "the middle", bottom: "the bottom third" };
+  return spec.scenes.map((s, i) => ({ s, t: timeline.scenes[i] })).filter(({ s }) => s.art).map(({ s, t }) => {
+    const subject = s.art.trim().replace(/\{([^}]*)\}/g, (_, k) => { const [who, ...rest] = a.subjects[k].split(","); return rest.length ? `${who.trim()} (${rest.join(",").trim()})` : who.trim(); }).replace(/[.\s]+$/, "");
+    const quiet = [...new Set([s.text ? band[t.textPosition] : null, (s.say || s.voice) && captions ? band[captions] : null].filter(Boolean))];
+    const zoom = t.camera ? Math.max(t.camera.from.zoom, t.camera.to.zoom) : 1.2;
+    const need = { w: frame.W, h: frame.H };
+    const lines = [`${subject}.`, `${a.style.trim().replace(/[.\s]+$/, "")}.`, `${kindWord[0].toUpperCase()}${kindWord.slice(1)} picture, ${shape}.`];
+    if (quiet.length) lines.push(`Keep ${quiet.join(" and ")} of the picture calm and uncluttered, with nothing important there; words will be placed over it.`);
+    if (t.camera && zoom > 1.5) lines.push("Fine detail throughout; the camera will move in close.");
+    lines.push(`${[ART_AVOID, a.avoid?.trim()].filter(Boolean).join(", ")}.`);
+    return { id: s.id, saveAs: s.media, prompt: lines.join(" "), shape, need, zoom, quiet, made: existsSync(mediaPath(s.media, a.base || ".")) };
+  });
 }
 
 // Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.

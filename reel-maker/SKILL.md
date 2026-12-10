@@ -82,6 +82,7 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "Sanskrit", a shloka to be spoken | their own recording; `"language": "sa"` only if they accept the Hindi voice reading it |
 | "let it breathe", "a pause after the line", "slower" | `hold` |
 | "a bell", "a drone", "a flute here" | `sounds` |
+| "I'll make the pictures with AI", "write me image prompts", has no pictures for a painted or devotional reel | `art` on the reel and on each scene, then `--prompts` (see "Pictures from prompts") |
 | "slower transitions", "softer" | `"transition": "dissolve"` and `transitionSeconds` |
 | "smooth", "60 fps" | `"fps": 60` |
 | "HDR" | `"range": "hdr"` and tell them: HDR here is standard pictures placed in HLG with highlights lifted; it plays as HDR on phones, and looks best shot-for-HDR only if their own clips were |
@@ -123,6 +124,31 @@ keep `plain` (the default) for explainers.
 - **Pace.** Give a verse time: a silent scene of 4 to 6 seconds, then the meaning. Do
   not hold one still picture past 6.5 seconds without a camera move.
 - With grain on, the file's rate is capped so it stays a sensible size.
+
+## Pictures from prompts
+
+When the reel needs pictures that no library has (a painted scene, a deity, one style
+across every scene), write prompts for an image maker instead of searching. This skill
+writes the prompts; it makes no pictures and calls no image service.
+
+1. In the reel file, give the reel one style line and each scene what its picture shows:
+   `"art": { "style": "Soft Indian miniature painting, warm gold and saffron, gentle dawn light", "subjects": { "krishna": "Krishna, deep blue skin, peacock feather, yellow silk" }, "avoid": "no modern objects" }`
+   and on a scene `"art": "{krishna} holding the reins of a chariot, seen from the side", "media": "media/verse.png"`.
+   - **One style line** for the whole reel: the medium, the palette, the light, the mood.
+     Never restate or vary it per scene.
+   - **`subjects`** holds each person or thing that returns, described once. Write
+     `{name}` in a scene's `art` and the same words go into every prompt.
+   - **A scene's `art`** is the subject and the composition only: who, doing what, seen
+     from where. No style words; the style line carries those.
+   - **`media`** is the file name the picture will be saved under. It need not exist yet.
+2. `node ${CLAUDE_SKILL_DIR}/scripts/make.mjs <name>.json --prompts` writes
+   `<name>-prompts.md`: one prompt per scene with the style line, the frame's shape, the
+   size, and where to keep the picture calm for the words. Give the user that file.
+3. They make each picture in any image maker and save it under the name given. Tell them
+   to make all of them in one sitting with the same tool, and to reuse the first good
+   picture as a style reference when the tool allows.
+4. `--plan` says which pictures are still missing. When all are there, look at each one
+   before aiming a `camera` move at it, then make the reel.
 
 ## Voice, quiet and sounds
 
