@@ -1,0 +1,20 @@
+{
+  "title": "Slow Down Tonight",
+  "language": "en",
+  "look": "cinematic",
+  "fps": 24,
+  "theme": { "accent": "#9fd3ff" },
+  "captions": { "style": "minimal", "position": "bottom" },
+  "cover": { "text": "When did you last\n*look up*?", "scene": "sky" },
+  "sounds": [
+    { "sound": "drone", "at": "hook", "offset": 0.5, "volume": 0.25, "seconds": 30 }
+  ],
+  "scenes": [
+    { "id": "hook", "text": "When did you last *look up*?", "say": "When did you last stop, and simply *look up*?", "hold": 1, "media": "media/lake.jpg", "motion": "zoom-in" },
+    { "id": "dunes", "say": "The day asks you to hurry. The evening never does.", "hold": 1, "media": "media/dunes.jpg", "motion": "pan-right", "transition": "dissolve", "transitionSeconds": 1.5 },
+    { "id": "aurora", "say": "Somewhere tonight, the sky is moving in slow green waves.", "hold": 1, "media": "media/aurora.jpg", "motion": "pan-left", "transition": "dissolve", "transitionSeconds": 1.5 },
+    { "id": "sky", "text": "Look up", "say": "And above you, the same stars have waited all day.", "hold": 1, "media": "media/night-sky.jpg", "motion": "zoom-out", "transition": "fade", "transitionSeconds": 1.5 },
+    { "id": "close", "text": "Step outside tonight", "say": "So step outside tonight. Breathe slowly. And *look up*.", "hold": 1.5, "media": "media/aurora-shore.jpg", "motion": "drift", "transition": "dissolve", "transitionSeconds": 1.8 }
+  ],
+  "post": { "title": "When did you last look up?", "caption": "A slow minute for the end of the day. Step outside tonight and look up.", "hashtags": ["calm", "nightsky", "shorts"] }
+}
