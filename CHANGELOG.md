@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.0
+
+- Prompts for AI pictures: `art` on the reel (one style line, fixed descriptions of who
+  returns) and on each scene (what its picture shows). `make.mjs --prompts` writes a
+  sheet with one prompt per scene, shaped and sized for the reel, with room left for the
+  words. It makes no pictures; `--plan` says which are still missing.
+
 ## 1.6.0
 
 - Your own recorded voice on any scene (`voice`), trimmed and levelled, with captions

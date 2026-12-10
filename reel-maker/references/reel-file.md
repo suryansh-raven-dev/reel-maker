@@ -42,6 +42,7 @@ One JSON file describes a reel. Paths are relative to the file.
 | `captions.position` | `bottom` (default), `middle`, `top`; must differ from a scene's `textPosition` |
 | `captions.uppercase` | capitals, Latin script only |
 | `theme` | `background` (one colour or two for a gradient), `text`, `accent`, `font`; hex colours |
+| `art` | for pictures made from prompts: `style` (one line every picture shares), `subjects` (a name and fixed description for each returning person or thing), `avoid`. `make.mjs --prompts` writes the prompts sheet |
 | `hold` | quiet seconds after every spoken line, 0 to 8 (default 0; 0.5 in the cinematic look) |
 | `sounds` | a list of sounds at their moments: `{ "sound": "bell" or "drone", or "file": "sounds/flute.mp3", "at": a scene id or seconds, "offset", "volume" (0.6), "seconds" }` |
 | `look` | `plain` (default) or `cinematic`: glow, darkened edges, grain, a warm grade, floating dust, serif type, dissolves |
@@ -63,6 +64,7 @@ One JSON file describes a reel. Paths are relative to the file.
 | `text` | words on screen, under 70 characters a line; `\n` starts a new line (4 at most) |
 | `seconds` | length of a scene with no `say` (default 2.6) |
 | `media` | a picture (jpg, png, webp, heic...) or a video (mp4, mov, webm...). Left out: words on a moving coloured background. |
+| `art` | what this scene's picture shows, for the prompts sheet: subject and composition only, `{name}` for a subject. Needs `media` (the name the picture will be saved under; it may not exist yet) |
 | `mediaStart` | seconds into a video to start from |
 | `fit` | `cover` (fills the frame, default) or `contain` (whole picture over a blurred copy; use for wide pictures) |
 | `motion` | `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`, `pan-down`, `drift`, `none`; varies by itself when left out |

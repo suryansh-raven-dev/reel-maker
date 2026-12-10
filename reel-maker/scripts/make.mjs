@@ -13,7 +13,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, lookOf, spreadWords, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +31,7 @@ if (args.voices) {
 }
 
 const specPath = args._[0];
-if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --clean", 2);
+if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--prompts [file.md]] [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --clean", 2);
 if (!existsSync(specPath)) die(`No reel file at ${specPath}`, 2);
 let spec;
 try { spec = JSON.parse(readFileSync(specPath, "utf8")); } catch (e) { die(`${specPath} is not valid JSON: ${e.message}`, 2); }
@@ -42,7 +42,9 @@ if (args.fps) spec.fps = Number(args.fps);
 const work = resolve(args.work || join(tmpdir(), `reel-maker-${name}`));
 if (args.clean) { rmSync(work, { recursive: true, force: true }); console.log(`Deleted ${work}`); process.exit(0); }
 
-const problems = specProblems(spec, base);
+// Pictures still to be made from their prompts may be missing while planning or writing the prompts.
+const pending = !!(args.plan || args.prompts);
+const problems = specProblems(spec, base, { pending });
 if (problems.length) die(`The reel file is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
 for (const tool of ["ffmpeg", "ffprobe"]) if (!has(tool, "-version")) die(`${tool} is not installed. Install ffmpeg (macOS: brew install ffmpeg; Windows: winget install ffmpeg; Linux: apt install ffmpeg).`);
 
@@ -65,6 +67,7 @@ const media = {};
 for (const s of spec.scenes) {
   if (!s.media) continue;
   const file = mediaPath(s.media, base);
+  if (pending && s.art && !existsSync(file)) { media[s.id] = { kind: "image", source: file, waiting: true }; continue; }
   const info = probe(file);
   if (!info?.width) die(`Scene "${s.id}": ${s.media} could not be read as a picture or a video.`);
   media[s.id] = { kind: kindOf(file), source: file, start: Number(s.mediaStart || 0), ...info };
@@ -77,11 +80,33 @@ const report = (timeline) => {
   return ask.length;
 };
 
+if (args.prompts) {
+  const timeline = buildTimeline(spec, null);
+  const list = artPrompts({ ...spec, art: { ...(spec.art || {}), base } }, timeline);
+  if (!list.length) die('No scene asks for a picture. Give a scene "art" (what its picture shows) and "media" (where it will be saved), and the reel "art": { "style": "..." }.', 2);
+  const sheet = resolve(typeof args.prompts === "string" ? args.prompts : join(base, `${name}-prompts.md`));
+  const rel = (f) => f.replace(/\\/g, "/");
+  const md = [`# Picture prompts for "${spec.title || name}"`, "",
+    `${list.length} picture${list.length === 1 ? "" : "s"} to make, all in one style. Paste each prompt into an image maker, pick the result you like, and save it under the name given, beside the reel file. Then make the reel.`, "",
+    `**The one style line** (it is already inside every prompt): ${spec.art.style.trim()}`, "",
+    ...(Object.keys(spec.art.subjects || {}).length ? ["**Who and what returns** (described the same way every time):", ...Object.entries(spec.art.subjects).map(([k, v]) => `- ${k}: ${v}`), ""] : []),
+    "If the pictures drift apart in style, make them in one sitting with the same image maker and the same settings, and use the first good picture as a style reference for the rest when the image maker allows it.", "",
+    ...list.flatMap((x, i) => [`## ${i + 1}. Scene "${x.id}"${x.made ? " (already made)" : ""}`, "", `Save as: \`${rel(x.saveAs)}\``, "", `Shape: ${x.shape}, at least ${x.need.w} x ${x.need.h} pixels${x.zoom > 1.5 ? ". The camera moves in close on this one: make it as large as the image maker allows" : ""}.`, "", "```text", x.prompt, "```", ""])].join("\n");
+  writeFileSync(sheet, md);
+  const todo = list.filter((x) => !x.made);
+  console.log(`Prompts for ${list.length} picture${list.length === 1 ? "" : "s"} written to ${sheet}`);
+  for (const x of list) console.log(`  ${x.made ? "made   " : "to make"}  ${x.id} -> ${rel(x.saveAs)}`);
+  console.log(todo.length ? `\n${todo.length} still to make. This tool writes prompts; it makes no pictures.` : "\nEvery picture is made: the reel can be made.");
+  process.exit(0);
+}
+
 if (args.plan) {
   const timeline = buildTimeline(spec, null);
   console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${LANGUAGES[language]} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
-  for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}`);
-  const n = report(timeline);
+  for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${media[s.id]?.waiting ? "a picture still to be made" : media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}`);
+  const waiting = spec.scenes.filter((s) => s.art && s.media && !existsSync(mediaPath(s.media, base)));
+  if (waiting.length) console.log(`ASK THE USER: ${waiting.length} picture${waiting.length === 1 ? " is" : "s are"} still to be made from the prompts sheet (${waiting.map((s) => s.id).join(", ")}). Write it with --prompts, give it to them, and wait for the pictures.`);
+  const n = report(timeline) + (waiting.length ? 1 : 0);
   console.log(n ? `\n${n} thing${n === 1 ? "" : "s"} to ask the user before making the reel.` : "\nNothing is missing: the reel can be made.");
   process.exit(0);
 }

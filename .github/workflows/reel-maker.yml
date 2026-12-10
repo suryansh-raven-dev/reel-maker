@@ -74,6 +74,16 @@ jobs:
           node reel-maker/scripts/make.mjs reel-maker/selftest/reel-quiet.json --work work-quiet --out quiet.mp4
           if ($LASTEXITCODE -ne 0) { throw "the reel with a recording and sounds failed" }
           Remove-Item reel-maker/selftest/media/own-voice.wav
+      - name: Picture prompts
+        shell: pwsh
+        run: |
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-art.json --prompts prompts.md
+          if ($LASTEXITCODE -ne 0) { throw "the prompts sheet was not written" }
+          $style = (Select-String -Path prompts.md -Pattern "Soft Indian miniature painting" -AllMatches).Matches.Count
+          if ($style -ne 3) { throw "the style line should be in the sheet once and in each of the 2 prompts (found $style)" }
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-art.json --work work-art --out art.mp4
+          if ($LASTEXITCODE -eq 0) { throw "a reel was made though a picture is still to be made" }
+          $global:LASTEXITCODE = 0
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes
