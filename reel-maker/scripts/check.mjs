@@ -33,6 +33,8 @@ if (reel.range === "hdr") {
 add("length", Math.abs(seconds - reel.total / 1000) < 0.35, `${seconds.toFixed(1)} seconds long (planned: ${(reel.total / 1000).toFixed(1)})`);
 if (reel.shape === "9:16") add("length", seconds <= LIMITS.shorts, `fits YouTube Shorts (${LIMITS.shorts} seconds at most)${seconds > LIMITS.reels ? `; longer than Instagram's recommended ${LIMITS.reels}` : " and Instagram Reels"}`);
 const voiced = reel.scenes.filter((s) => s.say);
+const own = reel.scenes.filter((s) => s.own);
+const windowLevel = (from, len) => Number(((spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(from), "-t", String(len), "-i", reel.out, "-vn", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || "").match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]);
 add("sound", !!a && a.codec_name === "aac", a ? `sound is ${a.codec_name}, ${a.sample_rate} Hz` : "no sound track");
 if (voiced.length) {
   // The voice is really there: the track is not silence.
@@ -45,6 +47,10 @@ if (voiced.length) {
     add("captions", reel.captionFit > 0 && reel.captionFit <= 0.9, `widest caption takes ${(reel.captionFit * 100).toFixed(0)}% of the frame's width (90% at most)`);
   }
 }
+if (own.length) add("voice", own.every((s) => s.spoken), `${own.length} scene${own.length === 1 ? " uses" : "s use"} your own recording${own.some((s) => s.say) ? "; its captions are timed by line and length, not by ear" : ""}`);
+for (const x of reel.sounds || []) { const db = windowLevel(x.at / 1000, 1); add("sound", Number.isFinite(db) && db > -50, `the ${x.name} sound is heard at ${(x.at / 1000).toFixed(1)} seconds (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
+const held = reel.scenes.filter((s) => s.hold > 0);
+if (held.length) add("scenes", true, `${held.length} spoken scene${held.length === 1 ? " holds" : "s hold"} quiet after the voice (${[...new Set(held.map((s) => (s.hold / 1000).toFixed(1)))].join(", ")} seconds)`);
 if (reel.credits?.files) add("credits", !!reel.credits.written && existsSync(reel.credits.written), `${reel.credits.files} borrowed file${reel.credits.files === 1 ? "" : "s"} credited in a credits file (${reel.credits.needed} require the credit to be shown)`);
 if (reel.look?.proof) {
   const e = reel.look.effects, p = reel.look.proof;

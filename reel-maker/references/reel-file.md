@@ -29,7 +29,7 @@ One JSON file describes a reel. Paths are relative to the file.
 
 | Field | Meaning |
 |---|---|
-| `language` | `en` (default), `hi` Hindi, `hinglish`, `te` Telugu, `ta` Tamil, `ml` Malayalam. Each is spoken from its own script; Hinglish from Roman letters, by the Hindi voice. |
+| `language` | `en` (default), `hi` Hindi, `hinglish`, `te` Telugu, `ta` Tamil, `ml` Malayalam, `sa` Sanskrit (read by the Hindi voice: ask for a recording instead). Each is spoken from its own script; Hinglish from Roman letters, by the Hindi voice. |
 | `shape` | `9:16` vertical (default), `16:9` wide, `1:1` square, `4:5` portrait, `5:4` landscape |
 | `size` | the short side: `hd` 1080 (default) or `2k` 1440. So 9:16 is 1080 x 1920 or 1440 x 2560; 16:9 is 1920 x 1080 or 2560 x 1440; 1:1 is 1080 or 1440 square; 4:5 is 1080 x 1350 or 1440 x 1800; 5:4 is 1350 x 1080 or 1800 x 1440 |
 | `fps` | `24`, `30` (default) or `60` |
@@ -42,6 +42,8 @@ One JSON file describes a reel. Paths are relative to the file.
 | `captions.position` | `bottom` (default), `middle`, `top`; must differ from a scene's `textPosition` |
 | `captions.uppercase` | capitals, Latin script only |
 | `theme` | `background` (one colour or two for a gradient), `text`, `accent`, `font`; hex colours |
+| `hold` | quiet seconds after every spoken line, 0 to 8 (default 0; 0.5 in the cinematic look) |
+| `sounds` | a list of sounds at their moments: `{ "sound": "bell" or "drone", or "file": "sounds/flute.mp3", "at": a scene id or seconds, "offset", "volume" (0.6), "seconds" }` |
 | `look` | `plain` (default) or `cinematic`: glow, darkened edges, grain, a warm grade, floating dust, serif type, dissolves |
 | `effects` | tunes the look, or adds parts of it to a plain reel: `glow`, `vignette`, `grain` (0 to 1), `grade` (`none`, `warm`, `gold`, `cool`), `particles` (`none`, `dust`, `petals`) |
 | `type` | `sans` (default) or `serif` (the cinematic look's default): Judson for Latin, Tiro Devanagari Sanskrit for Devanagari |
@@ -55,6 +57,9 @@ One JSON file describes a reel. Paths are relative to the file.
 |---|---|
 | `id` | small letters, digits, dashes; unique |
 | `say` | what the voice says. A scene lasts as long as its voice. |
+| `voice` | the person's own recording for this scene, instead of the made voice; `say` then only feeds the captions, in any script |
+| `lineStarts` | with `voice`: the seconds into the recording at which each line of `say` (split by `\n`) starts |
+| `hold` | quiet seconds after this scene's voice, 0 to 8 |
 | `text` | words on screen, under 70 characters a line; `\n` starts a new line (4 at most) |
 | `seconds` | length of a scene with no `say` (default 2.6) |
 | `media` | a picture (jpg, png, webp, heic...) or a video (mp4, mov, webm...). Left out: words on a moving coloured background. |

@@ -13,7 +13,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, lookOf, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, lookOf, spreadWords, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -79,7 +79,7 @@ const report = (timeline) => {
 
 if (args.plan) {
   const timeline = buildTimeline(spec, null);
-  console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${language === "hi" ? "Hindi" : "English"} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
+  console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${LANGUAGES[language]} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
   for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}`);
   const n = report(timeline);
   console.log(n ? `\n${n} thing${n === 1 ? "" : "s"} to ask the user before making the reel.` : "\nNothing is missing: the reel can be made.");
@@ -87,6 +87,7 @@ if (args.plan) {
 }
 
 mkdirSync(join(work, "media"), { recursive: true });
+const ffq0 = (argv) => { const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...argv], { stdio: ["ignore", "inherit", "inherit"] }); if (r.status !== 0) die("ffmpeg could not prepare a sound (see above)."); };
 const step = (label, cmd, argv, opts = {}) => {
   console.log(`\n== ${label}`);
   const r = spawnSync(cmd, argv, { stdio: "inherit", ...opts });
@@ -95,7 +96,7 @@ const step = (label, cmd, argv, opts = {}) => {
 
 // Voice. On a Mac a natural on-device voice when there is one; otherwise, and
 // for Hindi, a free neural voice. "offline": true keeps everything on the Mac.
-const spoken = spec.scenes.filter((s) => s.say).map((s) => ({ id: s.id, say: s.say }));
+const spoken = spec.scenes.filter((s) => s.say && !s.voice).map((s) => ({ id: s.id, say: s.say }));
 let narration = {};
 if (spoken.length) {
   const voiced = join(work, "voiced.json");
@@ -115,6 +116,30 @@ if (spoken.length) {
     else row.words = row.words.map((w, i) => ({ text: tokens[i], ms: w.ms }));
   }
 }
+
+// The person's own recordings: quiet trimmed from both ends, brought to one level, and
+// their words given times (a recording has no word marks of its own).
+const level = (file) => { const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || ""; return { mean: Number((e.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]), peak: Number((e.match(/max_volume:\s*(-?[\d.]+)/) || [])[1]) }; };
+const gainTo = (file, target) => { const { mean, peak } = level(file); return Number.isFinite(mean) && Number.isFinite(peak) ? Math.min(target - mean, -1 - peak) : 0; };
+const seconds = (file) => Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout) || 0;
+const own = spec.scenes.filter((s) => s.voice);
+if (own.length) console.log("\n== your recordings");
+for (const sc of own) {
+  const source = mediaPath(sc.voice, base), length = seconds(source);
+  if (!length) die(`Scene "${sc.id}": ${sc.voice} could not be read as sound.`);
+  const quiet = [...(spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", source, "-vn", "-af", "silencedetect=noise=-42dB:d=0.12", "-f", "null", "-"], { encoding: "utf8" }).stderr || "").matchAll(/silence_start: (-?[\d.]+)(?:[\s\S]*?silence_end: ([\d.]+))?/g)].map((m) => [Number(m[1]), m[2] === undefined ? length : Number(m[2])]);
+  const lead = quiet.length && quiet[0][0] <= 0.05 ? Math.max(0, quiet[0][1] - 0.06) : 0;
+  const tail = quiet.length && quiet.at(-1)[1] >= length - 0.05 && quiet.at(-1)[0] > lead ? Math.min(length, quiet.at(-1)[0] + 0.12) : length;
+  if (tail - lead < 0.3) die(`Scene "${sc.id}": ${sc.voice} is silent, or nearly so.`);
+  const file = `own-${sc.id}.wav`;
+  ffq0(["-i", source, "-vn", "-af", `atrim=${lead.toFixed(3)}:${tail.toFixed(3)},asetpts=PTS-STARTPTS,volume=${gainTo(source, -20).toFixed(1)}dB,afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse`, "-ar", "48000", "-ac", "2", join(work, file)]);
+  const ms = Math.round((tail - lead) * 1000);
+  // Times the person gave are counted from the start of their file; the trimmed lead is taken off.
+  const starts = sc.lineStarts?.map((t) => Math.max(0, t - lead));
+  narration[sc.id] = { id: sc.id, file, ms, words: sc.say ? spreadWords(sc.say, ms, starts) : [] };
+  console.log(`  ${sc.id}: ${(ms / 1000).toFixed(1)}s of ${length.toFixed(1)}s kept${sc.say ? `, captions ${starts ? "at the times given" : "spread by length"}` : ", no captions (no \"say\")"}`);
+}
+if (own.length && !narration.voice) narration.voice = "your own recording";
 
 const timeline = buildTimeline(spec, narration);
 const captions = buildCaptions(timeline, captionSet.style);
@@ -136,7 +161,7 @@ timeline.scenes.forEach((s, i) => {
   } else {
     const dir = join(work, "media", tag);
     rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
-    const seconds = (s.dur + TRANSITION_MS + 200) / 1000;
+    const seconds = (s.dur + Math.max(TRANSITION_MS, timeline.scenes[i + 1]?.transitionMs || 0) + 200) / 1000;
     ffq(["-ss", String(m.start), "-i", m.source, "-t", seconds.toFixed(3), "-an", "-vf", `fps=${fps},${scale}`, "-q:v", "3", join(dir, "%05d.jpg")]);
     const frames = readdirSync(dir).length;
     if (!frames) die(`Scene "${s.id}": no frames could be read from ${basename(m.source)}.`);
@@ -247,6 +272,26 @@ if (spec.music?.file) {
   chain.push(`[voice]asplit=2[vk][vm]`, `[m0][vk]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350[m1]`, `[vm][m1]amix=inputs=2:normalize=0:duration=first[mix]`);
   last = "[mix]";
 }
+// Ambient sounds: a bell, a drone, or the person's own file, each at its moment. They
+// are not lowered under the voice; place them where the voice is quiet.
+const BUILT_IN = {
+  bell: { seconds: 6, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.5*sin(2*PI*220*t)*exp(-0.6*t)+0.9*sin(2*PI*440*t)*exp(-0.9*t)+0.5*sin(2*PI*528*t)*exp(-1.3*t)+0.35*sin(2*PI*660*t)*exp(-1.6*t)+0.45*sin(2*PI*880*t)*exp(-2.2*t)+0.2*sin(2*PI*1174*t)*exp(-3*t)+0.15*sin(2*PI*1320*t)*exp(-3.6*t)':s=48000:d=${d}`, "-af", `afade=t=in:d=0.004,aecho=0.8:0.7:60|130:0.25|0.15,afade=t=out:st=${Math.max(0, d - 1)}:d=1`] },
+  drone: { seconds: 10, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.5*sin(2*PI*130.81*t)+0.3*sin(2*PI*130.4*t)+0.35*sin(2*PI*196*t)+0.3*sin(2*PI*261.63*t)+0.12*sin(2*PI*392.5*t)':s=48000:d=${d}`, "-af", `tremolo=f=0.35:d=0.3,lowpass=f=1800,afade=t=in:d=${Math.min(2, d / 3)},afade=t=out:st=${Math.max(0, d - Math.min(2.5, d / 3))}:d=${Math.min(2.5, d / 3)}`] },
+};
+const placed = [];
+(spec.sounds || []).forEach((x, k) => {
+  const anchor = typeof x.at === "string" ? timeline.scenes.find((sc) => sc.id === x.at).start : x.at * 1000;
+  const at = Math.round(Math.min(Math.max(0, anchor + (x.offset || 0) * 1000), Math.max(0, timeline.total - 500)));
+  const file = join(work, `sound-${k + 1}.wav`);
+  if (x.sound) { const d = x.seconds || BUILT_IN[x.sound].seconds; ffq0([...BUILT_IN[x.sound].make(d), "-ar", "48000", "-ac", "2", file]); }
+  else { const src = mediaPath(x.file, base), d = Math.min(x.seconds || 60, seconds(src) || 60); ffq0(["-i", src, "-vn", "-t", String(d), "-af", `afade=t=out:st=${Math.max(0, d - 0.4).toFixed(2)}:d=0.4`, "-ar", "48000", "-ac", "2", file]); }
+  const n = count();
+  inputs.push("-i", file);
+  chain.push(`[${n}:a]volume=${gainTo(file, -22).toFixed(1)}dB,volume=${Math.min(1, x.volume ?? 0.6)},adelay=${at}:all=1[s${n}]`);
+  placed.push({ name: x.sound || basename(x.file), at, tag: `[s${n}]` });
+  console.log(`  sound: ${x.sound || basename(x.file)} at ${(at / 1000).toFixed(1)}s`);
+});
+if (placed.length) { chain.push(`${last}${placed.map((x) => x.tag).join("")}amix=inputs=${placed.length + 1}:normalize=0:duration=first[amb]`); last = "[amb]"; }
 chain.push(`${last}loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:${total}[out]`);
 mkdirSync(dirname(out), { recursive: true });
 step("mix", "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-i", silent, "-filter_complex", chain.join(";"), "-map", `${inputs.filter((x) => x === "-i").length}:v`, "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", total, "-movflags", "+faststart", ...(range === "hdr" ? ["-tag:v", "hvc1"] : []), out]);
@@ -266,6 +311,6 @@ if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pic
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
 if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
 console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

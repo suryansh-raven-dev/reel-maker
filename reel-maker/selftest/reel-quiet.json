@@ -1,0 +1,15 @@
+{
+  "title": "A verse in your own voice",
+  "language": "en",
+  "look": "cinematic",
+  "captions": { "style": "minimal", "position": "bottom" },
+  "sounds": [
+    { "sound": "bell", "at": "open", "offset": 0.3 },
+    { "sound": "drone", "at": "verse", "volume": 0.25, "seconds": 8 }
+  ],
+  "scenes": [
+    { "id": "open", "text": "Bhagavad Gita 2.47", "textPosition": "middle", "seconds": 3.2 },
+    { "id": "verse", "voice": "media/own-voice.wav", "say": "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।\nमा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि ॥", "lineStarts": [0.5, 2.4], "hold": 1.5, "media": "media/tall.jpg", "camera": { "from": "top", "to": "whole" } },
+    { "id": "meaning", "text": "Your right is to the work alone", "say": "You have a right to the work alone, never to its fruits.", "media": "media/wide.jpg", "fit": "contain" }
+  ]
+}
