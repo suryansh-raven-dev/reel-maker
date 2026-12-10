@@ -3,7 +3,24 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve, extname, isAbsolute } from "node:path";
 
-export const SIZES = { hd: { W: 1080, H: 1920, name: "HD (1080 x 1920)" }, "2k": { W: 1440, H: 2560, name: "2K (1440 x 2560)" } };
+// A size is the frame's short side; a shape is its proportions (width : height).
+export const SIZES = { hd: 1080, "2k": 1440 };
+export const SHAPES = {
+  "9:16": { w: 9, h: 16, name: "vertical", for: "YouTube Shorts, Instagram Reels, TikTok" },
+  "16:9": { w: 16, h: 9, name: "wide", for: "YouTube, websites, presentations" },
+  "1:1": { w: 1, h: 1, name: "square", for: "feed posts on Instagram, LinkedIn, Facebook" },
+  "4:5": { w: 4, h: 5, name: "portrait", for: "Instagram and Facebook feed (the tallest a feed shows)" },
+  "5:4": { w: 5, h: 4, name: "landscape", for: "feed posts that should stay wider than tall" },
+};
+const SHAPE_WORDS = { vertical: "9:16", wide: "16:9", square: "1:1", portrait: "4:5", landscape: "5:4" };
+export const shapeOf = (spec) => SHAPE_WORDS[String(spec.shape || "").toLowerCase()] || spec.shape || "9:16";
+// The frame in pixels: even numbers, the short side set by the size.
+export function frameOf(spec) {
+  const shape = shapeOf(spec), s = SHAPES[shape], short = SIZES[spec.size || "hd"];
+  const even = (n) => Math.round(n / 2) * 2;
+  const W = s.w <= s.h ? short : even((short * s.w) / s.h), H = s.w <= s.h ? even((short * s.h) / s.w) : short;
+  return { W, H, shape, name: `${(spec.size || "hd") === "2k" ? "2K" : "HD"} ${s.name} (${W} x ${H}, ${shape})` };
+}
 export const FPS = [24, 30, 60];
 export const RANGES = ["sdr", "hdr"];
 export const LANGUAGES = { en: "English", hi: "Hindi" };
@@ -48,6 +65,7 @@ export function specProblems(spec, base) {
     if (value !== undefined && !list.includes(value)) out.push(`${label}: "${value}" is not one of: ${list.join(", ")}`);
   };
   one("size", spec.size, Object.keys(SIZES));
+  if (spec.shape !== undefined && !SHAPES[shapeOf(spec)]) out.push(`shape: "${spec.shape}" is not one of: ${Object.keys(SHAPES).join(", ")} (or ${Object.keys(SHAPE_WORDS).join(", ")})`);
   one("fps", spec.fps, FPS);
   one("range", spec.range, RANGES);
   one("language", spec.language, Object.keys(LANGUAGES));
@@ -149,7 +167,7 @@ export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${stamp(c.s
 // id, { kind, width, height, seconds } from the file, or absent.
 export function shortfalls(spec, timeline, media) {
   const ask = [], note = [];
-  const size = SIZES[spec.size || "hd"];
+  const size = frameOf(spec);
   const bare = timeline.scenes.filter((s) => !media[s.id]);
   const n = timeline.scenes.length;
   if (bare.length === n) ask.push(`No pictures or videos yet: all ${n} scenes will be words on a coloured background. Ask for ${Math.min(n, Math.max(3, Math.ceil(n * 0.6)))} or more photos or clips that show the subject.`);
@@ -160,12 +178,13 @@ export function shortfalls(spec, timeline, media) {
     if (m.kind === "image" && s.dur > STILL_MAX_MS) ask.push(`Scene "${s.id}" holds one still picture for ${(s.dur / 1000).toFixed(1)} seconds. Ask for a second picture or a video clip for it, or shorten what is said.`);
     if (m.kind === "video" && m.seconds && m.seconds * 1000 < s.dur - 400) ask.push(`Scene "${s.id}" runs ${(s.dur / 1000).toFixed(1)} seconds but its clip is ${m.seconds.toFixed(1)} seconds: the last frame will freeze. Ask for a longer clip or shorten what is said.`);
     const need = s.fit === "contain" ? size.W : Math.max(size.W, size.H * (m.width / m.height));
-    if (m.width && Math.min(m.width, m.height) < 0.5 * size.W) ask.push(`Scene "${s.id}": the ${m.kind} is only ${m.width} x ${m.height} and will look soft at ${size.name}. Ask for a larger one.`);
+    if (m.width && Math.min(m.width, m.height) < 0.5 * Math.min(size.W, size.H)) ask.push(`Scene "${s.id}": the ${m.kind} is only ${m.width} x ${m.height} and will look soft at ${size.name}. Ask for a larger one.`);
     else if (m.width && m.width < need * 0.6) note.push(`Scene "${s.id}": the ${m.kind} (${m.width} x ${m.height}) is enlarged to fill the frame; "fit": "contain" would keep it sharp.`);
   }
   const secs = timeline.total / 1000;
   if (secs < 7) ask.push(`The reel is only ${secs.toFixed(0)} seconds. Ask what else it should say, or add scenes.`);
-  if (secs > LIMITS.shorts) ask.push(`The reel is ${secs.toFixed(0)} seconds: YouTube Shorts stop at ${LIMITS.shorts}. Cut scenes or shorten what is said.`);
+  if (size.shape !== "9:16") { /* the Shorts and Reels length limits are for vertical video */ }
+  else if (secs > LIMITS.shorts) ask.push(`The reel is ${secs.toFixed(0)} seconds: YouTube Shorts stop at ${LIMITS.shorts}. Cut scenes or shorten what is said.`);
   else if (secs > LIMITS.reels) note.push(`The reel is ${secs.toFixed(0)} seconds: fine for Shorts, but Instagram recommends Reels under ${LIMITS.reels} seconds.`);
   if (n < 3 && secs > 12) note.push(`Only ${n} scene${n === 1 ? "" : "s"} in ${secs.toFixed(0)} seconds: short-form video usually changes picture every 3 to 5 seconds.`);
   return { ask, note };

@@ -30,7 +30,8 @@ One JSON file describes a reel. Paths are relative to the file.
 | Field | Meaning |
 |---|---|
 | `language` | `en` (default) or `hi`. Hindi is spoken from Devanagari. |
-| `size` | `hd` 1080 x 1920 (default) or `2k` 1440 x 2560 |
+| `shape` | `9:16` vertical (default), `16:9` wide, `1:1` square, `4:5` portrait, `5:4` landscape |
+| `size` | the short side: `hd` 1080 (default) or `2k` 1440. So 9:16 is 1080 x 1920 or 1440 x 2560; 16:9 is 1920 x 1080 or 2560 x 1440; 1:1 is 1080 or 1440 square; 4:5 is 1080 x 1350 or 1440 x 1800; 5:4 is 1350 x 1080 or 1800 x 1440 |
 | `fps` | `24`, `30` (default) or `60` |
 | `range` | `sdr` (default, H.264) or `hdr` (HLG, BT.2020, 10-bit HEVC) |
 | `voice` | optional: a neural voice (`hi-IN-MadhurNeural`, `en-IN-NeerjaNeural`) or a Mac voice name; list them with `make.mjs --voices` |

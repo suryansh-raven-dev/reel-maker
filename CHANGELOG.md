@@ -2,6 +2,8 @@
 
 ## 1.1.0
 
+- Five shapes: 9:16 (default), 16:9, 1:1, 4:5 and 5:4, each in HD or 2K. Say "square" or
+  "widescreen", or set `"shape"` in the reel file.
 - Finds media for you: `find.mjs` searches Openverse and Wikimedia Commons (free, no
   account, no key) for pictures, video clips and music under licences that allow a
   public, edited video. Nothing is taken until you pick it, and every file taken is

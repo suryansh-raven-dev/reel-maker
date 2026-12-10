@@ -1,8 +1,8 @@
 # Reel Maker
 
-A skill for Claude that makes YouTube Shorts and Instagram Reels. You say what you want;
-it writes the script, voices it, adds captions, moves your pictures and clips, and hands
-you a finished vertical video. Nothing paid: no subscription, no account, no key.
+A skill for Claude that makes YouTube Shorts and Instagram Reels, and the same video in
+square, 4:5, 5:4 or widescreen. You say what you want; it writes the script, voices it,
+adds captions, moves your pictures and clips, and hands you a finished video. Nothing paid: no subscription, no account, no key.
 
 | English, HD, SDR | Hindi, 2K, 60 fps, HDR |
 |---|---|
@@ -36,7 +36,8 @@ samples are drawn by the test itself, so the repository holds nobody's photos.
 | | |
 |---|---|
 | **Just say what you want** | Claude writes the script, splits it into scenes and picks motion, transitions and captions. You never edit a file. |
-| **Vertical, two sizes** | HD (1080 x 1920) or 2K (1440 x 2560), always 9:16. |
+| **Five shapes** | 9:16 vertical (Shorts, Reels), 16:9 wide (YouTube), 1:1 square, 4:5 and 5:4 (feed posts). |
+| **Two sizes** | HD (short side 1080) or 2K (short side 1440), in every shape. |
 | **Three speeds** | 24 (film look), 30 (standard) or 60 (smooth) frames a second. |
 | **SDR and HDR** | SDR plays everywhere. HDR is HLG, 10-bit, for phones that show it. |
 | **Voice-over in two languages** | English and Hindi, spoken from Devanagari. Free voices, several to choose from. |
@@ -161,7 +162,11 @@ Claude will:
 | Say | You get |
 |---|---|
 | "in Hindi" / write to it in Hindi | Hindi voice, Devanagari captions and words |
-| "2K" / "sharper" | 1440 x 2560 |
+| "square" / "for the feed" | 1:1 |
+| "widescreen" / "a YouTube video" | 16:9 |
+| "an Instagram post" / "4 by 5" | 4:5 |
+| "5 by 4" | 5:4 |
+| "2K" / "sharper" | short side 1440 instead of 1080 |
 | "cinematic" | 24 frames a second |
 | "smooth" / "60 fps" | 60 frames a second |
 | "HDR" | HLG, 10-bit |

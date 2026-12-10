@@ -1,11 +1,12 @@
 ---
 name: reel-maker
-description: Use when the user wants a YouTube Short, an Instagram Reel, a TikTok-style vertical video, or says things like "/reel-maker", "make a reel about X", "turn these photos into a short", "ek reel banao". Makes a finished 9:16 mp4 from what the user says they want plus any pictures or clips they have, with voice-over in English or Hindi (Devanagari), captions in eight styles, moving pictures, eleven transitions, optional music, in HD or 2K, at 24, 30 or 60 frames a second, in SDR or HDR. Needs no paid service, account or key. Asks for more pictures or clips when the reel would fall short.
+description: Use when the user wants a YouTube Short, an Instagram Reel, a TikTok-style vertical video, or says things like "/reel-maker", "make a reel about X", "turn these photos into a short", "ek reel banao". Makes a finished mp4 in any of five shapes (9:16 vertical, 16:9 wide, 1:1 square, 4:5, 5:4) from what the user says they want plus any pictures or clips they have, with voice-over in English or Hindi (Devanagari), captions in eight styles, moving pictures, eleven transitions, optional music, in HD or 2K, at 24, 30 or 60 frames a second, in SDR or HDR. Needs no paid service, account or key. Asks for more pictures or clips when the reel would fall short.
 ---
 
 # Reel Maker
 
-Makes `<name>.mp4`: a vertical reel for YouTube Shorts and Instagram Reels, with a
+Makes `<name>.mp4`: a reel for YouTube Shorts and Instagram Reels (vertical by default),
+or a square, 4:5, 5:4 or wide video for feeds and YouTube, with a
 voice-over, captions in step with the voice, pictures and clips that move, and transitions
 between scenes. The scripts in `${CLAUDE_SKILL_DIR}/scripts` do the work: run them, do not
 read them or rewrite them. Read `references/reel-file.md` when you write the reel file.
@@ -27,7 +28,8 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 1. **Understand the ask.** From the user's words work out: the subject and the point of
    the reel, the language (English or Hindi), about how long (default 20 to 40 seconds),
    and which pictures or clips they gave (file paths). Take defaults for the rest:
-   `hd`, `30` fps, `sdr`, captions `karaoke`. Use `2k`, `60`, `hdr` or another caption
+   shape `9:16`, `hd`, `30` fps, `sdr`, captions `karaoke`. Pick the shape from where it
+   will be posted when they say (table below). Use `2k`, `60`, `hdr` or another caption
    style only when asked. Do not interview the user; ask only what you cannot decide.
 2. **Write the script as scenes.** One idea per scene, one or two short sentences each
    (3 to 5 seconds). Open with a hook in the first scene. End with one thing to do or
@@ -61,6 +63,11 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 
 | The user says | Set |
 |---|---|
+| "Shorts", "Reel", "TikTok", "vertical" | `"shape": "9:16"` (default) |
+| "YouTube video", "landscape", "widescreen", "for a website" | `"shape": "16:9"` |
+| "square", "for the feed", "LinkedIn post" | `"shape": "1:1"` |
+| "Instagram post", "portrait post", "4 by 5" | `"shape": "4:5"` |
+| "5 by 4" | `"shape": "5:4"` |
 | "2K", "1440p", "sharper" | `"size": "2k"` |
 | "cinematic", "film look" | `"fps": 24` |
 | "smooth", "60 fps" | `"fps": 60` |
