@@ -160,7 +160,8 @@ const server = createServer((req, res) => {
 });
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
-const port = 9300 + Math.floor(Math.random() * 400);
+// A range Windows does not reserve for itself.
+const port = 9800 + Math.floor(Math.random() * 150);
 const profile = join(work, "profile");
 console.log("\n== picture");
 const child = await launch({ port, profile, headless: true, size: { width: size.W, height: size.H } });
