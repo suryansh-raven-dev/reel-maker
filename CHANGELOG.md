@@ -1,5 +1,13 @@
 # Changes
 
+## 1.4.0
+
+- The music search reaches more music. Composed tracks are listed before sound effects
+  and field recordings, Jamendo's tracks are named as such, and Free Music Archive is
+  searched through the Internet Archive's copy of it. Sounds under 15 seconds are left
+  out. Still no account or key.
+- Music results in `picks.html` have a player, and a credit carries the licence link.
+
 ## 1.3.0
 
 - Four more languages: Hinglish (Roman letters, read by the Hindi voice), Telugu, Tamil

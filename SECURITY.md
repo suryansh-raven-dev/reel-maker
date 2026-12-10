@@ -7,7 +7,8 @@ What Reel Maker does, and its safeguards:
 
 - **Your files, or files you approved.** A reel file may only name pictures, clips and
   music on your computer; web addresses are refused. The search tool (`find.mjs`) talks
-  to two libraries only, Openverse and Wikimedia Commons, over HTTPS; it downloads small
+  to three libraries only, Openverse, Wikimedia Commons and (for music) the Internet
+  Archive, over HTTPS; it downloads small
   previews when it searches and a full file only when you have picked it. A download must
   be a picture, a video or audio (by its declared type), under a size limit, from a
   secure address; anything else is refused. Text that comes back from a search is
