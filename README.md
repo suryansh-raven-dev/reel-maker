@@ -4,10 +4,20 @@ A skill for Claude that makes YouTube Shorts and Instagram Reels, and the same v
 square, 4:5, 5:4 or widescreen. You say what you want; it writes the script, voices it,
 adds captions, moves your pictures and clips, and hands you a finished video. Nothing paid: no subscription, no account, no key.
 
-| English, HD, SDR | Hindi, 2K, 60 fps, HDR |
-|---|---|
-| [<img src="examples/three-views-cover.jpg" width="270" alt="English sample: three views worth the trip">](examples/three-views.mp4) | [<img src="examples/three-views-hi-cover.jpg" width="270" alt="Hindi sample">](examples/three-views-hi.mp4) |
-| [play with sound](examples/three-views.mp4) · [reel file](examples/three-views.json) · [credits](examples/three-views-credits.txt) | [play with sound](examples/three-views-hi.mp4) · [reel file](examples/three-views-hi.json) · [credits](examples/three-views-hi-credits.txt) |
+<table>
+<tr><th>English</th><th>Hindi</th></tr>
+<tr>
+<td><video src="https://github.com/user-attachments/assets/a1157a55-4190-4ae9-9c86-5bf2563be32f" width="270" controls></video></td>
+<td><video src="https://github.com/user-attachments/assets/5c5725c9-3553-434b-a4fc-32ee7b46cb68" width="270" controls></video></td>
+</tr>
+<tr>
+<td><a href="examples/three-views.mp4">full HD file</a> · <a href="examples/three-views.json">reel file</a> · <a href="examples/three-views-credits.txt">credits</a></td>
+<td><a href="examples/three-views-hi.mp4">2K, 60 fps, HDR file</a> · <a href="examples/three-views-hi.json">reel file</a> · <a href="examples/three-views-hi-credits.txt">credits</a></td>
+</tr>
+</table>
+
+Press play: both have a voice and music. The players show smaller standard copies; the
+linked files are the full ones.
 
 Both samples have a voice and music. Their photos and music were found by the skill's own
 search, under licences with no conditions (CC0 and public domain), and are credited.
