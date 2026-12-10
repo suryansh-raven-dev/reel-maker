@@ -189,6 +189,9 @@ Open the cloned folder in your agent and ask for a reel. The agent reads
 [AGENTS.md](AGENTS.md), which sends it to the skill's instructions. If your agent has its
 own skills folder, you can copy the inner `reel-maker` folder there instead.
 
+**A plain chat app** (ChatGPT, Claude, Gemini): see
+[Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini).
+
 ## Make your first reel
 
 Say what you want, in your own words:
