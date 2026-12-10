@@ -1,0 +1,54 @@
+name: reel-maker
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: reel-maker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: ffmpeg and a Devanagari typeface (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+      - name: Test pictures, clip and music
+        run: node reel-maker/selftest/media.mjs
+      - name: The plan says what is missing
+        shell: pwsh
+        run: |
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/reel.json --plan
+          $o
+          if (-not ($o -match "ASK THE USER")) { throw "the plan did not flag the small picture" }
+      - name: A bad reel file is refused
+        shell: pwsh
+        run: |
+          '{"language":"hi","scenes":[{"id":"a","say":"hello there","media":"https://example.com/x.jpg"}]}' | Set-Content bad.json
+          node reel-maker/scripts/make.mjs bad.json --plan
+          if ($LASTEXITCODE -eq 0) { throw "a bad reel file was accepted" }
+          $global:LASTEXITCODE = 0
+      - name: English reel, HD, 30 fps, SDR, with music
+        run: node reel-maker/scripts/make.mjs reel-maker/selftest/reel.json --work work-en --out en.mp4
+      - name: Hindi reel, HD, 24 fps, HDR
+        run: node reel-maker/scripts/make.mjs reel-maker/selftest/reel-hi.json --size hd --fps 24 --work work-hi --out hi.mp4
+      - name: 2K at 60 fps
+        run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4

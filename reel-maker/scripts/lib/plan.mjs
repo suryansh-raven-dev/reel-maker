@@ -1,0 +1,172 @@
+// The reel's rules in one place: what a reel file may say, how scenes are
+// timed from the voice, how captions are cut, and what the reel is short of.
+import { existsSync, statSync } from "node:fs";
+import { resolve, extname, isAbsolute } from "node:path";
+
+export const SIZES = { hd: { W: 1080, H: 1920, name: "HD (1080 x 1920)" }, "2k": { W: 1440, H: 2560, name: "2K (1440 x 2560)" } };
+export const FPS = [24, 30, 60];
+export const RANGES = ["sdr", "hdr"];
+export const LANGUAGES = { en: "English", hi: "Hindi" };
+export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
+export const TRANSITIONS = ["cut", "fade", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
+export const TEXT_ANIMATIONS = ["rise", "pop", "type", "fade", "none"];
+export const FITS = ["cover", "contain"];
+export const POSITIONS = ["top", "middle", "bottom"];
+// chars: the most characters one caption shows at a time. words: the most words.
+export const CAPTION_STYLES = {
+  karaoke: { name: "Karaoke", about: "bold lines, the spoken word turns the accent colour", chars: 22, words: 4 },
+  pop: { name: "Pop", about: "one big word at a time, bouncing in", chars: 14, words: 1 },
+  box: { name: "Box", about: "bold lines, a coloured box jumps to the spoken word", chars: 24, words: 4 },
+  bar: { name: "Bar", about: "a dark rounded bar, spoken words brighten", chars: 30, words: 6 },
+  outline: { name: "Outline", about: "white words with a black edge, a line at a time", chars: 28, words: 6 },
+  typewriter: { name: "Typewriter", about: "words appear as they are spoken", chars: 28, words: 6 },
+  marker: { name: "Marker", about: "dark words on a strip of the accent colour", chars: 26, words: 5 },
+  minimal: { name: "Minimal", about: "small quiet subtitles", chars: 38, words: 8 },
+  none: { name: "None", about: "no captions on the picture (an .srt file is still written)", chars: 38, words: 8 },
+};
+export const IMAGE_TYPES = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".avif"];
+export const VIDEO_TYPES = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"];
+export const AUDIO_TYPES = [".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac"];
+
+export const LEAD_MS = 380; // a scene is on screen this long before its voice starts
+export const TAIL_MS = 420; // and this long after it ends
+export const TRANSITION_MS = 480;
+export const SILENT_MS = 2600; // a scene with nothing said
+export const STILL_MAX_MS = 6500; // one still picture held longer than this drags
+export const LIMITS = { shorts: 180, reels: 90 }; // seconds
+
+const DEVANAGARI = /[ऀ-ॿ]/;
+const words = (s) => String(s || "").trim().split(/\s+/).filter(Boolean);
+export const letters = (s) => [...String(s || "")].length;
+export const kindOf = (file) => (IMAGE_TYPES.includes(extname(file).toLowerCase()) ? "image" : VIDEO_TYPES.includes(extname(file).toLowerCase()) ? "video" : null);
+export const mediaPath = (file, base) => (isAbsolute(file) ? file : resolve(base, file));
+
+// Everything wrong with a reel file, in the person's words. Empty when it is ready.
+export function specProblems(spec, base) {
+  const out = [];
+  const one = (label, value, list) => {
+    if (value !== undefined && !list.includes(value)) out.push(`${label}: "${value}" is not one of: ${list.join(", ")}`);
+  };
+  one("size", spec.size, Object.keys(SIZES));
+  one("fps", spec.fps, FPS);
+  one("range", spec.range, RANGES);
+  one("language", spec.language, Object.keys(LANGUAGES));
+  one("captions.style", spec.captions?.style, Object.keys(CAPTION_STYLES));
+  one("captions.position", spec.captions?.position, POSITIONS);
+  if (!Array.isArray(spec.scenes) || !spec.scenes.length) return [...out, "scenes: a reel needs at least one scene"];
+  const ids = new Set();
+  const hindi = (spec.language || "en") === "hi";
+  spec.scenes.forEach((s, i) => {
+    const name = `scene ${i + 1}${s.id ? ` ("${s.id}")` : ""}`;
+    if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
+    else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
+    ids.add(s.id);
+    if (!s.say && !s.text) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text")`);
+    if (s.say && hindi && !DEVANAGARI.test(s.say)) out.push(`${name}: a Hindi reel is spoken from Devanagari script; "say" has none`);
+    if (s.say && !hindi && DEVANAGARI.test(s.say)) out.push(`${name}: "say" is in Devanagari but the reel's language is English; set "language": "hi"`);
+    one(`${name} motion`, s.motion, MOTIONS);
+    one(`${name} transition`, s.transition, TRANSITIONS);
+    one(`${name} textAnimation`, s.textAnimation, TEXT_ANIMATIONS);
+    one(`${name} fit`, s.fit, FITS);
+    one(`${name} textPosition`, s.textPosition, POSITIONS);
+    if (s.text && letters(s.text) > 70) out.push(`${name}: the words on screen are ${letters(s.text)} characters; keep them under 70`);
+    if (s.media) {
+      if (/^[a-z]+:\/\//i.test(s.media)) out.push(`${name}: media must be a file on this computer, not a web address`);
+      else {
+        const file = mediaPath(s.media, base);
+        if (!existsSync(file) || !statSync(file).isFile()) out.push(`${name}: media file not found: ${s.media}`);
+        else if (!kindOf(file)) out.push(`${name}: ${s.media} is not a picture (${IMAGE_TYPES.join(" ")}) or a video (${VIDEO_TYPES.join(" ")})`);
+      }
+    }
+  });
+  if (spec.music?.file) {
+    const file = mediaPath(spec.music.file, base);
+    if (!existsSync(file)) out.push(`music: file not found: ${spec.music.file}`);
+    else if (!AUDIO_TYPES.includes(extname(file).toLowerCase()) && !VIDEO_TYPES.includes(extname(file).toLowerCase())) out.push(`music: ${spec.music.file} is not an audio file`);
+  }
+  if (spec.captions?.position && spec.scenes.some((s) => s.text && (s.textPosition || "top") === spec.captions.position)) out.push(`captions and on-screen words share the "${spec.captions.position}" position in at least one scene: move one of them`);
+  return out;
+}
+
+// How long the voice will take, before there is a voice: for planning only.
+export const estimateMs = (say, language) => Math.round((words(say).length / (language === "hi" ? 2.3 : 2.6)) * 1000) + 250;
+
+// Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.
+export function buildTimeline(spec, narration) {
+  let at = 0;
+  const scenes = spec.scenes.map((s, i) => {
+    const voiced = narration?.[s.id];
+    const audioMs = s.say ? (voiced ? voiced.ms : estimateMs(s.say, spec.language || "en")) : 0;
+    const dur = s.say ? LEAD_MS + audioMs + TAIL_MS : Math.round((s.seconds || SILENT_MS / 1000) * 1000);
+    const transition = i === 0 ? "cut" : s.transition || "fade";
+    const scene = {
+      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, voiceAt: s.say ? at + LEAD_MS : null,
+      say: s.say || "", text: s.text || "", textPosition: s.textPosition || "top", textAnimation: s.textAnimation || "rise",
+      motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs: transition === "cut" ? 0 : Math.min(TRANSITION_MS, Math.round(dur * 0.4)),
+      words: voiced ? voiced.words.map((w) => ({ text: w.text, at: at + LEAD_MS + w.ms })) : [],
+      audio: voiced?.file || null,
+    };
+    at += dur;
+    return scene;
+  });
+  return { scenes, total: at };
+}
+
+// Captions: the fewest groups of words that fit the style, never crossing a
+// sentence end, each shown from its first word until the next group starts.
+export function buildCaptions(timeline, styleId) {
+  const style = CAPTION_STYLES[styleId] || CAPTION_STYLES.karaoke;
+  const out = [];
+  for (const scene of timeline.scenes) {
+    if (!scene.words.length) continue;
+    let cur = [];
+    const groups = [];
+    const flush = () => { if (cur.length) groups.push(cur); cur = []; };
+    for (const w of scene.words) {
+      const len = letters(cur.map((x) => x.text).join(" ")) + 1 + letters(w.text);
+      if (cur.length && (cur.length >= style.words || len > style.chars)) flush();
+      cur.push(w);
+      if (/[.!?।]["')]?$/.test(w.text)) flush();
+    }
+    flush();
+    // A lone last word reads badly: give it to the group before when that fits.
+    for (let i = groups.length - 1; i > 0; i--) {
+      if (groups[i].length === 1 && style.words > 1 && groups[i - 1].length > 2 && !/[.!?।]["')]?$/.test(groups[i - 1].at(-1).text)) groups[i].unshift(groups[i - 1].pop());
+    }
+    const voiceEnd = scene.voiceAt + scene.audioMs;
+    groups.forEach((g, i) => out.push({ scene: scene.id, start: g[0].at, end: i + 1 < groups.length ? groups[i + 1][0].at : Math.min(scene.end, voiceEnd + 250), words: g }));
+  }
+  return out;
+}
+
+const stamp = (ms) => {
+  const p = (n, l = 2) => String(Math.floor(n)).padStart(l, "0");
+  return `${p(ms / 3600000)}:${p((ms / 60000) % 60)}:${p((ms / 1000) % 60)},${p(ms % 1000, 3)}`;
+};
+export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${stamp(c.start)} --> ${stamp(c.end)}\n${c.words.map((w) => w.text).join(" ")}\n`).join("\n");
+
+// What the reel is short of, as things to ask the person for. media: by scene
+// id, { kind, width, height, seconds } from the file, or absent.
+export function shortfalls(spec, timeline, media) {
+  const ask = [], note = [];
+  const size = SIZES[spec.size || "hd"];
+  const bare = timeline.scenes.filter((s) => !media[s.id]);
+  const n = timeline.scenes.length;
+  if (bare.length === n) ask.push(`No pictures or videos yet: all ${n} scenes will be words on a coloured background. Ask for ${Math.min(n, Math.max(3, Math.ceil(n * 0.6)))} or more photos or clips that show the subject.`);
+  else if (bare.length > n * 0.4) ask.push(`${bare.length} of ${n} scenes have no picture or video (${bare.map((s) => s.id).join(", ")}). Ask for ${bare.length} more, or accept word cards for those scenes.`);
+  for (const s of timeline.scenes) {
+    const m = media[s.id];
+    if (!m) continue;
+    if (m.kind === "image" && s.dur > STILL_MAX_MS) ask.push(`Scene "${s.id}" holds one still picture for ${(s.dur / 1000).toFixed(1)} seconds. Ask for a second picture or a video clip for it, or shorten what is said.`);
+    if (m.kind === "video" && m.seconds && m.seconds * 1000 < s.dur - 400) ask.push(`Scene "${s.id}" runs ${(s.dur / 1000).toFixed(1)} seconds but its clip is ${m.seconds.toFixed(1)} seconds: the last frame will freeze. Ask for a longer clip or shorten what is said.`);
+    const need = s.fit === "contain" ? size.W : Math.max(size.W, size.H * (m.width / m.height));
+    if (m.width && Math.min(m.width, m.height) < 0.5 * size.W) ask.push(`Scene "${s.id}": the ${m.kind} is only ${m.width} x ${m.height} and will look soft at ${size.name}. Ask for a larger one.`);
+    else if (m.width && m.width < need * 0.6) note.push(`Scene "${s.id}": the ${m.kind} (${m.width} x ${m.height}) is enlarged to fill the frame; "fit": "contain" would keep it sharp.`);
+  }
+  const secs = timeline.total / 1000;
+  if (secs < 7) ask.push(`The reel is only ${secs.toFixed(0)} seconds. Ask what else it should say, or add scenes.`);
+  if (secs > LIMITS.shorts) ask.push(`The reel is ${secs.toFixed(0)} seconds: YouTube Shorts stop at ${LIMITS.shorts}. Cut scenes or shorten what is said.`);
+  else if (secs > LIMITS.reels) note.push(`The reel is ${secs.toFixed(0)} seconds: fine for Shorts, but Instagram recommends Reels under ${LIMITS.reels} seconds.`);
+  if (n < 3 && secs > 12) note.push(`Only ${n} scene${n === 1 ? "" : "s"} in ${secs.toFixed(0)} seconds: short-form video usually changes picture every 3 to 5 seconds.`);
+  return { ask, note };
+}

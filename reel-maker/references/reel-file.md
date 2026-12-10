@@ -1,0 +1,70 @@
+# The reel file
+
+One JSON file describes a reel. Paths are relative to the file.
+
+```json
+{
+  "title": "Three Habits",
+  "language": "en",
+  "size": "hd",
+  "fps": 30,
+  "range": "sdr",
+  "captions": { "style": "karaoke", "position": "bottom", "uppercase": false },
+  "theme": { "background": ["#141a2e", "#3b1d5c"], "text": "#ffffff", "accent": "#ffd60a" },
+  "music": { "file": "music.m4a", "volume": 0.2 },
+  "progress": true,
+  "scenes": [
+    { "id": "hook", "text": "3 habits that change your mornings",
+      "say": "Three small habits can change your whole morning.",
+      "media": "photos/sunrise.jpg", "motion": "zoom-in" },
+    { "id": "water", "text": "1. Water first",
+      "say": "First, drink a glass of water before anything else.",
+      "media": "clips/glass.mp4", "transition": "slide-left" }
+  ],
+  "post": { "title": "3 habits", "caption": "Small changes.", "hashtags": ["habits"] }
+}
+```
+
+## Whole reel
+
+| Field | Meaning |
+|---|---|
+| `language` | `en` (default) or `hi`. Hindi is spoken from Devanagari. |
+| `size` | `hd` 1080 x 1920 (default) or `2k` 1440 x 2560 |
+| `fps` | `24`, `30` (default) or `60` |
+| `range` | `sdr` (default, H.264) or `hdr` (HLG, BT.2020, 10-bit HEVC) |
+| `voice` | optional: a neural voice (`hi-IN-MadhurNeural`, `en-IN-NeerjaNeural`) or a Mac voice name; list them with `make.mjs --voices` |
+| `rate` | voice speed, `1` is normal |
+| `offline` | `true` keeps the voice on a Mac, nothing sent anywhere |
+| `respell` | `{ "word": "spoken form" }` for a word the neural voice says wrongly; captions keep the plain spelling |
+| `captions.style` | `karaoke` (default), `pop`, `box`, `bar`, `outline`, `typewriter`, `marker`, `minimal`, `none` |
+| `captions.position` | `bottom` (default), `middle`, `top`; must differ from a scene's `textPosition` |
+| `captions.uppercase` | capitals, Latin script only |
+| `theme` | `background` (one colour or two for a gradient), `text`, `accent`, `font`; hex colours |
+| `music` | `file` (the user's own audio) and `volume` 0 to 1 (default 0.22); it dips under the voice and fades out |
+| `progress` | `true` draws a thin progress line at the bottom |
+| `post` | `title`, `caption`, `hashtags`: written to `<name>-post.txt` |
+
+## Each scene
+
+| Field | Meaning |
+|---|---|
+| `id` | small letters, digits, dashes; unique |
+| `say` | what the voice says. A scene lasts as long as its voice. |
+| `text` | words on screen, under 70 characters |
+| `seconds` | length of a scene with no `say` (default 2.6) |
+| `media` | a picture (jpg, png, webp, heic...) or a video (mp4, mov, webm...). Left out: words on a moving coloured background. |
+| `mediaStart` | seconds into a video to start from |
+| `fit` | `cover` (fills the frame, default) or `contain` (whole picture over a blurred copy; use for wide pictures) |
+| `motion` | `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`, `pan-down`, `drift`, `none`; varies by itself when left out |
+| `transition` | how this scene arrives: `cut`, `fade` (default), `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash` |
+| `textAnimation` | `rise` (default), `pop`, `type`, `fade`, `none` |
+| `textPosition` | `top` (default), `middle`, `bottom` |
+
+## Writing well
+
+- Hook first: the opening scene says why to keep watching, in under 3 seconds.
+- 3 to 5 seconds a scene. A still held over 6.5 seconds is flagged.
+- Say numbers as words the voice can read ("three", "तीन").
+- Hindi: full Devanagari, with the danda (।) to end sentences. English words inside Hindi
+  speech are better written in Devanagari ("रील", "वीडियो").

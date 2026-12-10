@@ -1,0 +1,10 @@
+{
+  "language": "en",
+  "size": "2k",
+  "fps": 60,
+  "captions": { "style": "pop", "position": "middle" },
+  "scenes": [
+    { "id": "one", "say": "Sharp and smooth.", "media": "media/tall.jpg" },
+    { "id": "two", "text": "No voice here", "textPosition": "top", "seconds": 2, "media": "media/clip.mp4", "transition": "iris" }
+  ]
+}

@@ -1,0 +1,4 @@
+reel-maker/selftest/media/
+node_modules/
+*.work/
+.DS_Store

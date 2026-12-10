@@ -1,0 +1,18 @@
+{
+  "title": "Three Habits",
+  "language": "en",
+  "size": "hd",
+  "fps": 30,
+  "range": "sdr",
+  "captions": { "style": "karaoke", "position": "bottom" },
+  "music": { "file": "../reel-maker/selftest/media/music.m4a", "volume": 0.2 },
+  "progress": true,
+  "scenes": [
+    { "id": "hook", "text": "3 habits that change your mornings", "say": "Three small habits can change your whole morning.", "media": "../reel-maker/selftest/media/tall.jpg", "motion": "zoom-in" },
+    { "id": "water", "text": "1. Water first", "say": "First, drink a glass of water before anything else.", "media": "../reel-maker/selftest/media/clip.mp4", "transition": "slide-left" },
+    { "id": "light", "text": "2. Daylight", "say": "Second, step outside and get some daylight.", "media": "../reel-maker/selftest/media/wide.jpg", "fit": "contain", "motion": "pan-right", "transition": "zoom", "textAnimation": "pop" },
+    { "id": "plan", "text": "3. One clear goal", "say": "Third, write down one clear goal for the day.", "transition": "wipe", "textAnimation": "type" },
+    { "id": "end", "text": "Try it tomorrow", "say": "Try it tomorrow, and see how you feel.", "media": "../reel-maker/selftest/media/small.png", "motion": "drift", "transition": "flash" }
+  ],
+  "post": { "title": "3 habits that change your mornings", "caption": "Small changes, calmer mornings.", "hashtags": ["morningroutine", "habits", "shorts"] }
+}

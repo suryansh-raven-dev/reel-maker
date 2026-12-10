@@ -1,0 +1,17 @@
+{
+  "name": "reel-maker",
+  "description": "A skill that makes YouTube Shorts and Instagram Reels from what you say you want, with nothing paid.",
+  "owner": {
+    "name": "suryansh-raven-dev"
+  },
+  "plugins": [
+    {
+      "name": "reel-maker",
+      "source": "./reel-maker",
+      "version": "1.0.0",
+      "description": "Makes vertical reels with voice-over in English or Hindi, captions, motion and transitions, in HD or 2K, 24 to 60 fps, SDR or HDR.",
+      "license": "MIT",
+      "keywords": ["reels", "shorts", "video", "captions", "voiceover", "hindi"]
+    }
+  ]
+}

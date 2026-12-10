@@ -1,0 +1,15 @@
+{
+  "title": "सुबह की तीन आदतें",
+  "language": "hi",
+  "size": "2k",
+  "fps": 60,
+  "range": "hdr",
+  "captions": { "style": "box", "position": "bottom" },
+  "theme": { "background": ["#0f2027", "#2c5364"], "accent": "#ff9f1c" },
+  "scenes": [
+    { "id": "hook", "text": "सुबह की 3 आदतें", "say": "तीन छोटी आदतें आपकी पूरी सुबह बदल सकती हैं।", "media": "../reel-maker/selftest/media/tall.jpg", "motion": "zoom-out" },
+    { "id": "water", "text": "1. पहले पानी", "say": "सबसे पहले, एक गिलास पानी पीजिए।", "media": "../reel-maker/selftest/media/clip.mp4", "transition": "blur" },
+    { "id": "light", "text": "2. धूप", "say": "फिर बाहर निकलकर थोड़ी धूप लीजिए।", "media": "../reel-maker/selftest/media/wide.jpg", "fit": "contain", "transition": "iris" },
+    { "id": "end", "text": "कल से शुरू करें", "say": "कल से शुरू कीजिए, और फ़र्क़ देखिए।", "transition": "slide-up", "textAnimation": "pop" }
+  ]
+}

@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// The check every reel must pass before it is handed over. Reads the finished
+// file itself, not what the maker meant to write.
+//   node check.mjs --work <dir>
+import { readFileSync, existsSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { parseArgs } from "./lib/cdp.mjs";
+import { LIMITS } from "./lib/plan.mjs";
+
+const args = parseArgs(process.argv.slice(2));
+if (!args.work) { console.error("usage: check.mjs --work <dir>"); process.exit(2); }
+const reel = JSON.parse(readFileSync(join(args.work, "reel.json"), "utf8"));
+const rows = [];
+const add = (group, ok, text) => rows.push({ group, ok: !!ok, text });
+if (!existsSync(reel.out)) { console.error(`check FAIL: no file at ${reel.out}`); process.exit(1); }
+const probe = JSON.parse(spawnSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", reel.out], { encoding: "utf8" }).stdout || "{}");
+const v = (probe.streams || []).find((s) => s.codec_type === "video") || {};
+const a = (probe.streams || []).find((s) => s.codec_type === "audio");
+const [num, den] = String(v.avg_frame_rate || "0/1").split("/").map(Number);
+const rate = den ? num / den : 0;
+const seconds = Number(probe.format?.duration || 0);
+
+add("shape", v.width === reel.W && v.height === reel.H, `picture is ${v.width} x ${v.height} (asked: ${reel.W} x ${reel.H}, vertical 9:16)`);
+add("shape", Math.abs(rate - reel.fps) < 0.05, `${rate.toFixed(2)} frames a second (asked: ${reel.fps})`);
+if (reel.range === "hdr") {
+  add("colour", v.codec_name === "hevc" && /10/.test(v.pix_fmt || ""), `HDR picture is ${v.codec_name}, ${v.pix_fmt} (needs HEVC, 10-bit)`);
+  add("colour", v.color_transfer === "arib-std-b67" && v.color_primaries === "bt2020", `HDR is marked HLG on BT.2020 (found: ${v.color_transfer}, ${v.color_primaries})`);
+} else {
+  add("colour", v.codec_name === "h264" && v.pix_fmt === "yuv420p", `SDR picture is ${v.codec_name}, ${v.pix_fmt} (plays everywhere)`);
+  add("colour", v.color_transfer === "bt709", `SDR is marked BT.709 (found: ${v.color_transfer})`);
+}
+add("length", Math.abs(seconds - reel.total / 1000) < 0.35, `${seconds.toFixed(1)} seconds long (planned: ${(reel.total / 1000).toFixed(1)})`);
+add("length", seconds <= LIMITS.shorts, `fits YouTube Shorts (${LIMITS.shorts} seconds at most)${seconds > LIMITS.reels ? `; longer than Instagram's recommended ${LIMITS.reels}` : " and Instagram Reels"}`);
+const voiced = reel.scenes.filter((s) => s.say);
+add("sound", !!a && a.codec_name === "aac", a ? `sound is ${a.codec_name}, ${a.sample_rate} Hz` : "no sound track");
+if (voiced.length) {
+  // The voice is really there: the track is not silence.
+  const vol = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", reel.out, "-vn", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || "";
+  const mean = Number((vol.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]);
+  add("sound", Number.isFinite(mean) && mean > -40, `voice-over is audible (average level ${Number.isFinite(mean) ? mean.toFixed(1) : "?"} dB)`);
+  add("voice", voiced.every((s) => s.words > 0), `every spoken scene has word timings (${voiced.length} of ${reel.scenes.length} scenes are spoken, voice: ${reel.voice})`);
+  if (reel.captionStyle !== "none") {
+    add("captions", reel.captions > 0, `${reel.captions} captions in the "${reel.captionStyle}" style, cut on the voice's own word timings`);
+    add("captions", reel.captionFit > 0 && reel.captionFit <= 0.9, `widest caption takes ${(reel.captionFit * 100).toFixed(0)}% of the frame's width (90% at most)`);
+  }
+}
+add("scenes", reel.scenes.every((s) => s.dur >= 1200), `no scene is shorter than 1.2 seconds (shortest: ${(Math.min(...reel.scenes.map((s) => s.dur)) / 1000).toFixed(1)})`);
+add("file", statSync(reel.out).size > 20000, `file is ${(statSync(reel.out).size / 1048576).toFixed(1)} MB`);
+
+let failed = 0;
+for (const r of rows) { if (!r.ok) failed++; console.log(`  ${r.ok ? "ok  " : "FAIL"}  ${r.text}`); }
+if (reel.asks) console.log(`  note  ${reel.asks} thing${reel.asks === 1 ? " was" : "s were"} flagged to ask the user about (see "ASK THE USER" above)`);
+console.log(failed ? `check FAIL: ${failed} problem${failed === 1 ? "" : "s"}; the reel is not ready` : `check PASS: ${reel.out}`);
+process.exit(failed ? 1 : 0);
