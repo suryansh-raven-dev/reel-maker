@@ -16,10 +16,10 @@ https://github.com/user-attachments/assets/5c5725c9-3553-434b-a4fc-32ee7b46cb68
 
 **Devotional, the cinematic look** · [full HD file](examples/gita-2-47.mp4) · [reel file](examples/gita-2-47.json) · [cover](examples/gita-2-47-cover.jpg) · [credits](examples/gita-2-47-credits.txt)
 
-[<img src="examples/gita-2-47-cover.jpg" width="240" alt="The cover of the devotional sample: a painting of Krishna and Arjuna under the title Your right is to the work">](examples/gita-2-47.mp4)
+https://github.com/user-attachments/assets/a02a3f5c-eda7-4293-b4a2-9dabb0d752d1
 
-Press play: all three have sound. The players show smaller standard copies; the linked
-files are the full ones. Their photos, the painting and the music were found by the
+Press play: all three have sound. The first two players show smaller standard copies; the
+linked files are the full ones. Their photos, the painting and the music were found by the
 skill's own search, under licences with no conditions (CC0 and public domain), and are
 credited. In the devotional sample the verse is shown, not spoken: a shloka needs your
 own voice.
