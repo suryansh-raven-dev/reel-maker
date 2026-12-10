@@ -35,7 +35,8 @@ One JSON file describes a reel. Paths are relative to the file.
 | `fps` | `24`, `30` (default) or `60` |
 | `range` | `sdr` (default, H.264) or `hdr` (HLG, BT.2020, 10-bit HEVC) |
 | `voice` | optional: a neural voice (`hi-IN-MadhurNeural`, `en-IN-NeerjaNeural`) or a Mac voice name; list them with `make.mjs --voices` |
-| `rate` | voice speed, `1` is normal |
+| `rate` | voice speed, `1` is the voice's own speed; default `0.9`, a slow narration pace |
+| `pitch` | how much lower or higher the voice sits, in Hz, `-30` to `30`; default `-6` for the default voice, `0` for a named one |
 | `offline` | `true` keeps the voice on a Mac, nothing sent anywhere |
 | `respell` | `{ "word": "spoken form" }` for a word the neural voice says wrongly; captions keep the plain spelling |
 | `captions.style` | `karaoke` (default), `pop`, `box`, `bar`, `outline`, `typewriter`, `marker`, `minimal`, `none` |
@@ -95,15 +96,15 @@ One JSON file describes a reel. Paths are relative to the file.
   reads it. If it says a word wrong, add that word to `respell` with its Devanagari
   spelling (`"respell": { "aadat": "आदत" }`): the caption keeps the Roman word.
 - Telugu, Tamil, Malayalam: the language's own letters throughout. Default voices are
-  Shruti (Telugu), Pallavi (Tamil) and Sobhana (Malayalam); `make.mjs --voices` lists the
-  male ones.
+  Mohan (Telugu), Valluvar (Tamil) and Midhun (Malayalam), male like every default;
+  `make.mjs --voices` lists the female ones.
 
 ## Stress and series
 
 - `*word*` or `*several words*` in `say`, `text` or `cover.text` shows those words in the
   accent colour. The stars are removed before anything is spoken or drawn.
 - A brand file (`brand.json`) may hold: `theme`, `captions`, `look`, `effects`, `type`,
-  `voice`, `rate`, `language`, `music`, `hold`, `speakers`, `logo`, `handle`, `watermark`,
+  `voice`, `rate`, `pitch`, `language`, `music`, `hold`, `speakers`, `logo`, `handle`, `watermark`,
   `endCard`, `size`, `shape`, `shapes`, `fps`, `progress`, `pronounce`, `respell`,
   `offline`. File names inside it are beside the brand file.
 - A series file: `{ "template": "tip.json", "out": "series", "values": { defaults },

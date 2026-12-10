@@ -37,13 +37,17 @@ export const SCRIPTS = {
 };
 // There is no free Sanskrit voice: the Hindi voice reads it, and the reel asks for a recording instead.
 export const VOICE_LANGUAGE = { hinglish: "hi", sa: "hi" };
+// The voice nobody chose: male, a little slower than speech, a little lower than the voice's own pitch.
+// A named voice keeps its own pitch; "rate" and "pitch" in the reel file win over these.
+export const VOICE_DEFAULT = { rate: 0.9, pitch: -6 };
+export const RATE_RANGE = [0.5, 2], PITCH_RANGE = [-30, 30];
 // Sounds the skill can make by itself, with no file.
 export const BUILT_IN_SOUNDS = ["bell", "drone"];
 export const HOLD_MAX = 8;
 export const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 export const SPEED_RANGE = [0.25, 4];
 // What a brand file may set for every reel of a channel. A reel file's own value wins.
-export const BRAND_KEYS = ["theme", "captions", "look", "effects", "type", "voice", "rate", "language", "music", "hold", "speakers", "logo", "handle", "watermark", "endCard", "size", "shape", "shapes", "fps", "progress", "pronounce", "respell", "offline"];
+export const BRAND_KEYS = ["theme", "captions", "look", "effects", "type", "voice", "rate", "pitch", "language", "music", "hold", "speakers", "logo", "handle", "watermark", "endCard", "size", "shape", "shapes", "fps", "progress", "pronounce", "respell", "offline"];
 export function withBrand(spec, brand) {
   const out = { ...spec };
   const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -194,8 +198,10 @@ export function specProblems(spec, base, { pending = false } = {}) {
     }
   }
   if (spec.shapes !== undefined && !(Array.isArray(spec.shapes) && spec.shapes.length && spec.shapes.every((x) => SHAPES[shapeOf({ shape: x })]))) out.push(`shapes: a list of shapes to make in one go, from: ${Object.keys(SHAPES).join(", ")}`);
+  if (spec.rate !== undefined && !(typeof spec.rate === "number" && spec.rate >= RATE_RANGE[0] && spec.rate <= RATE_RANGE[1])) out.push(`rate: the voice's speed, a number from ${RATE_RANGE[0]} to ${RATE_RANGE[1]} (1 is the voice's own speed; the default is ${VOICE_DEFAULT.rate})`);
+  if (spec.pitch !== undefined && !(typeof spec.pitch === "number" && spec.pitch >= PITCH_RANGE[0] && spec.pitch <= PITCH_RANGE[1])) out.push(`pitch: how much lower or higher the voice sits, in Hz, from ${PITCH_RANGE[0]} to ${PITCH_RANGE[1]} (0 is the voice's own pitch; lower numbers are deeper)`);
   if (spec.speakers !== undefined) {
-    const ok = spec.speakers && typeof spec.speakers === "object" && !Array.isArray(spec.speakers) && Object.entries(spec.speakers).every(([k, v]) => /^[a-z0-9-]+$/.test(k) && ((typeof v === "string" && v.trim()) || (v && typeof v === "object" && typeof v.voice === "string" && (v.rate === undefined || (typeof v.rate === "number" && v.rate >= 0.5 && v.rate <= 2)))));
+    const ok = spec.speakers && typeof spec.speakers === "object" && !Array.isArray(spec.speakers) && Object.entries(spec.speakers).every(([k, v]) => /^[a-z0-9-]+$/.test(k) && ((typeof v === "string" && v.trim()) || (v && typeof v === "object" && typeof v.voice === "string" && (v.rate === undefined || (typeof v.rate === "number" && v.rate >= 0.5 && v.rate <= 2)) && (v.pitch === undefined || (typeof v.pitch === "number" && v.pitch >= PITCH_RANGE[0] && v.pitch <= PITCH_RANGE[1])))));
     if (!ok) out.push('speakers: a name in small letters for each voice: { "guide": "en-US-GuyNeural", "friend": { "voice": "en-US-AriaNeural", "rate": 1.05 } }');
   }
   if (spec.music && spec.music.beat !== undefined && typeof spec.music.beat !== "boolean") out.push("music.beat is true (scene changes land on the music's beat) or false");

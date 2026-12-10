@@ -25,6 +25,8 @@ motion, transition and caption style, and the run. Never ask them to edit a file
   for Hindi, the free neural voice is used through `uv` (or `pip install edge-tts`). It
   needs internet and sends only the narration text to Microsoft. No account, no key.
 - Nothing paid. Never suggest a paid voice, stock library or editor.
+- The default voice is a deep, calm male one at a slow pace (`rate` 0.9, `pitch` -6). Leave
+  `voice`, `rate` and `pitch` out unless the user asks for another voice or pace.
 
 ## Steps
 
@@ -176,7 +178,7 @@ you their channel's name, logo or colours, tell them you saved it, and never ask
   the end card. `"watermark": false` keeps them off the frames.
 - **`endCard`** adds a last scene by itself: the logo, the words, the handle. Do not
   write a closing "follow" scene by hand when there is one.
-- It may also set `theme`, `captions`, `look`, `effects`, `type`, `voice`, `rate`,
+- It may also set `theme`, `captions`, `look`, `effects`, `type`, `voice`, `rate`, `pitch`,
   `language`, `music`, `hold`, `speakers`, `shapes`, `size` and `fps`.
 - **`cover`** belongs in the reel file: `"cover": { "text": "3 habits for\n*calmer* mornings", "scene": "hook" }`
   writes `-cover.jpg` as one picture from that scene under a large title, made to be read
