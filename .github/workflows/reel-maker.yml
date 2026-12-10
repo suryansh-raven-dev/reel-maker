@@ -77,5 +77,5 @@ jobs:
           python -m pip install --quiet pillow==12.3.0
           python chat/chat_video.py --doctor
           if ($LASTEXITCODE -ne 0) { throw "the chat engine is not ready" }
-          python chat/chat_video.py chat/sample-plan.json --out chat-sample.mp4
+          python chat/chat_video.py chat/sample-plan.json --out chat-sample.mp4 --files .
           if ($LASTEXITCODE -ne 0) { throw "the chat sample failed" }

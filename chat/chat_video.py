@@ -5,6 +5,8 @@ Python + Pillow + an ffmpeg program, no internet, no account.
   python chat_video.py --doctor                 what this sandbox can do
   python chat_video.py --probe a.mp4 b.jpg      length, size and sound of each file
   python chat_video.py plan.json [--out x.mp4]  make the video, then check it
+      [--files <folder>]  where the dropped files are (default: the plan's folder);
+                          a plan may only name files inside it
 
 A plan is JSON. Every field but "scenes" is optional:
   { "shape": "9:16" | "16:9" | "1:1" | "4:5" | "5:4",   "size": "720" | "hd" | "2k",
@@ -30,6 +32,7 @@ XFADE = {"cut": "fade", "fade": "fade", "dissolve": "dissolve", "slide-left": "s
 MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right"]
 IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 DEVANAGARI = re.compile("[\u0900-\u097f]")
+JOINED = re.compile("[\u0900-\u0dff]")  # Indian scripts: letters join, which needs Pillow's raqm
 
 
 def die(msg, code=1):
@@ -188,8 +191,33 @@ def caption_chunks(text, seconds):
 
 # ---- the plan
 
-def problems(plan, base):
+def inside(root, base, name):
+    """The real place of a file a plan names, or None when it is not inside the dropped files."""
+    if not name or "://" in str(name):
+        return None
+    real, top = os.path.realpath(os.path.join(base, str(name))), os.path.realpath(root)
+    return real if os.path.isfile(real) and os.path.commonpath([real, top]) == top else None
+
+
+def can_join():
+    try:
+        from PIL import features
+        return bool(features.check("raqm"))
+    except Exception:
+        return False
+
+
+def problems(plan, base, root):
     out = []
+    words = " ".join(str(s.get(k, "")) for s in (plan.get("scenes") or []) if isinstance(s, dict) for k in ("card", "sub", "text", "caption"))
+    words += " ".join(str(c.get("text", "")) for s in (plan.get("scenes") or []) if isinstance(s, dict) for c in (s.get("captions") or []))
+    if plan.get("font") and not inside(root, base, plan["font"]):
+        out.append("font: the file was not found among the dropped files")
+    if JOINED.search(words):
+        if not can_join():
+            out.append("words in an Indian script cannot be drawn correctly here (this Pillow cannot join the letters); use Roman letters, and tell the user why")
+        elif not plan.get("font") and not (DEVANAGARI.search(words) and pick_font("\u0915")):
+            out.append('no typeface for these letters here; ask the user to drop a .ttf for the script and name it in "font"')
     if plan.get("shape", "9:16") not in SHAPES:
         out.append('shape: use one of ' + ", ".join(SHAPES))
     if str(plan.get("size", "hd")) not in SIZES:
@@ -201,7 +229,7 @@ def problems(plan, base):
         return out + ["scenes: list at least one scene"]
     for key in ("music", "voice"):
         f = (plan.get(key) or {}).get("file")
-        if plan.get(key) and (not f or "://" in str(f) or not os.path.isfile(os.path.join(base, f))):
+        if plan.get(key) and not inside(root, base, f):
             out.append(f"{key}: the file was not found among the dropped files")
     for i, s in enumerate(scenes):
         at = f"scene {i + 1}"
@@ -211,7 +239,7 @@ def problems(plan, base):
         elif "file" in s:
             if "://" in str(s["file"]):
                 out.append(f"{at}: web addresses are not allowed; use a dropped file")
-            elif not os.path.isfile(os.path.join(base, str(s["file"]))):
+            elif not inside(root, base, s["file"]):
                 out.append(f'{at}: "{s["file"]}" was not found among the dropped files')
         else:
             out.append(f'{at}: needs "file" (a video or picture) or "card" (words on a colour)')
@@ -364,6 +392,7 @@ def doctor():
         ok = False
     print("typeface for English:", pick_font("abc") or "none found (a plain built-in one is used)")
     print("typeface for Hindi:", pick_font("\u0915") or "none found (ask the user to drop a Devanagari .ttf and name it in \"font\")")
+    print("words in Hindi and other Indian scripts:", "can be drawn" if can_join() else "CANNOT be drawn here; a plan with them is refused, so use Roman letters")
     if FFMPEG:
         have = run(["-filters"]).stdout
         missing = [f for f in ("xfade", "zoompan", "acrossfade", "loudnorm", "overlay") if f" {f} " not in have]
@@ -390,7 +419,8 @@ def main(argv):
         plan = json.load(fh)
     base = os.path.dirname(os.path.abspath(plan_path))
     out = os.path.abspath(argv[argv.index("--out") + 1]) if "--out" in argv else os.path.join(base, os.path.splitext(os.path.basename(plan_path))[0] + ".mp4")
-    bad = problems(plan, base)
+    root = os.path.abspath(argv[argv.index("--files") + 1]) if "--files" in argv else base
+    bad = problems(plan, base, root)
     if bad:
         die("The plan is not ready:\n" + "\n".join("  - " + b for b in bad), 2)
     make(plan, base, out)
