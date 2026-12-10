@@ -314,7 +314,7 @@ def make(plan, base, out):
             inputs += ["-i", path]
         for k in range(1, len(parts)):
             kind = plan["scenes"][k].get("transition", "cut")
-            t = 1.0 / F if kind == "cut" else min(0.5, parts[k][1] / 3, parts[k - 1][1] / 3)
+            t = 2.0 / F if kind == "cut" else min(0.5, parts[k][1] / 3, parts[k - 1][1] / 3)
             chain += f"{v}[{k}:v]xfade=transition={XFADE[kind]}:duration={t:.3f}:offset={at - t:.3f}[v{k}];{a}[{k}:a]acrossfade=d={max(t, 0.03):.3f}[a{k}];"
             v, a, at = f"[v{k}]", f"[a{k}]", at + parts[k][1] - t
         total, mix, n = at, [a], len(parts)
@@ -339,6 +339,10 @@ def make(plan, base, out):
         fails.append(f"picture is {got['width']} x {got['height']}, asked {W} x {H}")
     if not got["seconds"] or abs(got["seconds"] - total) > 0.6:
         fails.append(f"length is {got['seconds']} s, planned {total:.1f} s")
+    seen = re.findall(r"time=(\d+):(\d+):(\d+\.\d+)", run(["-i", out, "-map", "0:v", "-c", "copy", "-f", "null", "-"]).stderr)
+    picture = int(seen[-1][0]) * 3600 + int(seen[-1][1]) * 60 + float(seen[-1][2]) if seen else 0
+    if abs(picture - total) > 0.6:
+        fails.append(f"the picture lasts {picture:.1f} s of {total:.1f} s")
     if not got["sound"]:
         fails.append("there is no sound track")
     print(f"\n{out}: {W} x {H}, {F} fps, {got['seconds']} seconds, {os.path.getsize(out) / 1048576:.1f} MB")
