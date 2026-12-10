@@ -28,6 +28,12 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 
 ## Steps
 
+0. **First time on this computer:** `node ${CLAUDE_SKILL_DIR}/scripts/make.mjs --doctor`
+   says what is missing. Offer to install it with the setup script that comes with the
+   skill (`sh ${CLAUDE_SKILL_DIR}/scripts/setup.sh`, or
+   `powershell -ExecutionPolicy Bypass -File ${CLAUDE_SKILL_DIR}/scripts/setup.ps1` on
+   Windows); it shows each command it runs and installs nothing that is already there.
+
 1. **Understand the ask.** From the user's words work out: the subject and the point of
    the reel, the language (English, Hindi, Hinglish, Telugu, Tamil or Malayalam), about how long (default 20 to 40 seconds),
    and which pictures or clips they gave (file paths). Take defaults for the rest:
@@ -43,6 +49,8 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 3. **Write the reel file** (`<name>.json`) next to the user's media. Put each picture or
    clip on the scene it illustrates. Vary `motion` and `transition`; do not use the same
    transition for every scene.
+   If a `brand.json` sits beside the reel file it is applied by itself: do not repeat its
+   settings in the reel file (see "The channel's brand").
 4. **Check for shortfalls before making anything:**
    `node ${CLAUDE_SKILL_DIR}/scripts/make.mjs <name>.json --plan`
    Every line starting `ASK THE USER:` is something the reel is short of (no pictures, a
@@ -50,10 +58,19 @@ motion, transition and caption style, and the run. Never ask them to edit a file
    Shorts). Tell the user in plain words what is missing and ask for it, once, as one
    short list. If they say to go ahead without, go ahead: scenes without a picture become
    words on a moving coloured background.
+   Lines starting `note: Script:` are about the writing itself (a long or greeting
+   opening, no words in the first scene, too many words on screen, a scene that drags, no
+   ending). Fix those in the script yourself, without asking, and plan again.
 5. **Offer to find what is missing.** When the user has no pictures, clips or music for
    some scenes, offer to look in two free libraries (see "Finding media" below). Do it
    only if they say yes.
-6. **Make the reel:**
+6. **Show a draft first** when the reel is longer than 20 seconds, uses a look or a
+   brand the user has not seen, or they are still deciding:
+   `node ${CLAUDE_SKILL_DIR}/scripts/make.mjs <name>.json --draft`
+   It is small and takes a few seconds. Say it is a draft. When they ask for a change,
+   edit the reel file and draft again, or draft only the scene that changed with
+   `--scene <id> --draft`. Voices whose words did not change are not made again.
+   Then **make the reel:**
    `node ${CLAUDE_SKILL_DIR}/scripts/make.mjs <name>.json --out <name>.mp4`
    A Hindi 2K 60 fps HDR reel of 20 seconds takes about a minute; HD SDR is faster.
 7. **It ends with a check.** `check PASS` means the file has the asked size, frame rate
@@ -83,6 +100,16 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "let it breathe", "a pause after the line", "slower" | `hold` |
 | "a bell", "a drone", "a flute here" | `sounds` |
 | "I'll make the pictures with AI", "write me image prompts", has no pictures for a painted or devotional reel | `art` on the reel and on each scene, then `--prompts` (see "Pictures from prompts") |
+| names their channel, handle, logo or colours | a `brand.json` beside the reel file, once (see "The channel's brand") |
+| "a thumbnail", "a cover with the title" | `cover` |
+| "end with follow for more" | `endCard`, in the brand file |
+| "for Reels and for the feed", two or more places | `--shape 9:16,1:1`: one run, one file per shape |
+| "ten of these", "a series", "one for each" | a series (see "A series") |
+| "keep the clip's sound", a talking clip | `clipSound` on that scene |
+| "slow motion", "speed it up", "cut the clip at" | `speed`, `mediaStart`, `mediaEnd` |
+| "two voices", "a conversation" | `speakers`, and `speaker` on each scene |
+| "make that word stand out" | `*word*` in `say` or `text` |
+| "cut to the music", "on the beat" | `"beat": true` in `music` |
 | "slower transitions", "softer" | `"transition": "dissolve"` and `transitionSeconds` |
 | "smooth", "60 fps" | `"fps": 60` |
 | "HDR" | `"range": "hdr"` and tell them: HDR here is standard pictures placed in HLG with highlights lifted; it plays as HDR on phones, and looks best shot-for-HDR only if their own clips were |
@@ -124,6 +151,66 @@ keep `plain` (the default) for explainers.
 - **Pace.** Give a verse time: a silent scene of 4 to 6 seconds, then the meaning. Do
   not hold one still picture past 6.5 seconds without a camera move.
 - With grain on, the file's rate is capped so it stays a sensible size.
+
+## The channel's brand
+
+What every reel of a channel shares lives in one file, `brand.json`, in the folder where
+the reel files are. It is applied to every reel made there; a reel file's own value wins,
+and `"brand": false` in a reel file leaves it out. Write it the first time the user tells
+you their channel's name, logo or colours, tell them you saved it, and never ask again.
+
+```json
+{
+  "handle": "@quietmornings",
+  "logo": "logo.png",
+  "theme": { "accent": "#f2b84b" },
+  "captions": { "style": "karaoke", "position": "bottom" },
+  "look": "cinematic",
+  "voice": "en-IN-NeerjaNeural",
+  "watermark": { "position": "top-left", "opacity": 0.9 },
+  "endCard": { "text": "Follow for more", "seconds": 3 }
+}
+```
+
+- **`logo` and `handle`** show in a corner of every frame (the watermark) and large on
+  the end card. `"watermark": false` keeps them off the frames.
+- **`endCard`** adds a last scene by itself: the logo, the words, the handle. Do not
+  write a closing "follow" scene by hand when there is one.
+- It may also set `theme`, `captions`, `look`, `effects`, `type`, `voice`, `rate`,
+  `language`, `music`, `hold`, `speakers`, `shapes`, `size` and `fps`.
+- **`cover`** belongs in the reel file: `"cover": { "text": "3 habits for\n*calmer* mornings", "scene": "hook" }`
+  writes `-cover.jpg` as one picture from that scene under a large title, made to be read
+  small. Keep the title to 2 to 5 words a line. Without `cover` the cover is a plain frame.
+
+## A series
+
+Many reels that match: one template, one list.
+
+1. Write the template as an ordinary reel file with `{{name}}` wherever a part changes:
+   `"text": "{{title}}"`, `"say": "{{line}}"`, `"media": "{{picture}}"`.
+2. Write the series file beside it:
+   `{ "template": "tip.json", "out": "series", "values": { "picture": "media/default.jpg" }, "items": [ { "name": "tip-01", "values": { "title": "Water first", "line": "..." } } ] }`
+   Top-level `values` are defaults; an item's `set` replaces whole fields of its reel.
+3. `node ${CLAUDE_SKILL_DIR}/scripts/series.mjs <series>.json --plan`, then `--draft` for
+   one item (`--only tip-01`), then the whole series without `--draft`.
+   Every reel is checked; the run lists which passed.
+
+## Clips, voices and the beat
+
+- **A clip's own sound.** `"clipSound": true` keeps it (a person talking, a place's
+  sound); a number sets its volume. With a voice-over on the same scene it sits low
+  under the voice. Speech inside a clip gets no captions: say so.
+- **Speed and cuts.** `mediaStart` and `mediaEnd` cut the clip (seconds); `speed` runs it
+  from 0.25 (slow motion) to 4. A clip with an end and nothing said lasts as long as the
+  stretch cut from it.
+- **Two voices.** `"speakers": { "guide": "en-US-GuyNeural", "friend": "en-US-AriaNeural" }`
+  at the top, `"speaker": "friend"` on a scene. List voices with `--voices`.
+- **A stressed word.** `*word*` (or `*two words*`) in `say`, `text` or the cover's text
+  turns it the accent colour. Use it on one or two words a scene, the ones that carry
+  the point. The stars are never spoken or shown.
+- **On the beat.** `"music": { "file": "...", "beat": true }` holds each scene a moment
+  longer so the next one arrives on a beat. It needs music with a steady pulse; when
+  none is found it says so and changes nothing. It adds up to one beat per scene.
 
 ## Pictures from prompts
 

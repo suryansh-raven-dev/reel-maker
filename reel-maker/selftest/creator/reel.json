@@ -1,0 +1,12 @@
+{
+  "title": "Three Habits",
+  "language": "en",
+  "music": { "file": "../media/beat.m4a", "volume": 0.25, "beat": true },
+  "speakers": { "guide": "en-US-GuyNeural", "friend": "en-US-AriaNeural" },
+  "cover": { "text": "3 habits for\n*calmer* mornings", "scene": "hook" },
+  "scenes": [
+    { "id": "hook", "text": "3 habits for *calmer* mornings", "say": "Three small habits make a *calmer* morning.", "speaker": "guide", "media": "../media/tall.jpg" },
+    { "id": "clip", "text": "In their own words", "textPosition": "top", "media": "../media/talk.mp4", "mediaStart": 1, "mediaEnd": 4, "speed": 1.5, "clipSound": true, "transition": "slide-left" },
+    { "id": "water", "text": "1. Water first", "say": "Really? Just *water*, before anything else?", "speaker": "friend", "media": "../media/wide.jpg", "transition": "zoom" }
+  ]
+}

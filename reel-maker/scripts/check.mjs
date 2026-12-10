@@ -49,6 +49,26 @@ if (voiced.length) {
 }
 if (own.length) add("voice", own.every((s) => s.spoken), `${own.length} scene${own.length === 1 ? " uses" : "s use"} your own recording${own.some((s) => s.say) ? "; its captions are timed by line and length, not by ear" : ""}`);
 for (const x of reel.sounds || []) { const db = windowLevel(x.at / 1000, 1); add("sound", Number.isFinite(db) && db > -50, `the ${x.name} sound is heard at ${(x.at / 1000).toFixed(1)} seconds (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
+if ((reel.voices || []).length > 1) add("voice", true, `${reel.voices.length} voices speak in this reel: ${reel.voices.join(", ")}`);
+if (reel.stressed) add("captions", true, `${reel.stressed} stressed word${reel.stressed === 1 ? " takes" : "s take"} the accent colour`);
+for (const x of reel.clipSounds || []) { const db = windowLevel(x.at / 1000 + 0.2, 1); add("sound", Number.isFinite(db) && db > -50, `the clip's own sound is heard in scene "${x.id}" (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
+if (reel.beat) {
+  if (reel.beat.found === false) add("beat", true, "no steady beat was found in the music, so scene changes follow the voice");
+  else {
+    // Each change (the middle of a transition) is measured against the beat grid the music gave.
+    const b = reel.beat, changes = reel.scenes.slice(1).map((s) => s.start + s.transitionMs / 2).filter((t) => t < b.until);
+    const off = (t) => { const m = (((t - b.first) % b.every) + b.every) % b.every; return Math.min(m, b.every - m); };
+    const hits = changes.filter((t) => off(t) <= 45).length;
+    if (!changes.length) add("beat", true, "there is one scene, so there is no scene change to put on the beat");
+    else add("beat", hits === changes.length, `${hits} of ${changes.length} scene changes land on the music's beat (${b.bpm} beats a minute, measured from the music; nobody listened)`);
+  }
+}
+if (reel.brand?.watermark) {
+  const what = [reel.brand.logo ? "logo" : null, reel.brand.handle ? `handle ${reel.brand.handle}` : null].filter(Boolean).join(" and ");
+  add("brand", !!reel.brand.proof && reel.brand.proof.changed > 0.01, `your ${what} ${reel.brand.logo && reel.brand.handle ? "are" : "is"} on the picture, ${reel.brand.watermark.replace("-", " ")} (it changes that corner by ${reel.brand.proof ? (reel.brand.proof.changed * 100).toFixed(0) : "?"}%)`);
+}
+if (reel.brand?.endCard) { const last = reel.scenes.at(-1); add("brand", !!last.endCard && last.dur >= 1500, `the reel closes on your end card (${(last.dur / 1000).toFixed(1)} seconds)`); }
+if (reel.cover?.designed) add("cover", !!reel.cover.file && existsSync(reel.cover.file) && statSync(reel.cover.file).size > 5000, "a designed cover with your title was written beside the reel");
 const held = reel.scenes.filter((s) => s.hold > 0);
 if (held.length) add("scenes", true, `${held.length} spoken scene${held.length === 1 ? " holds" : "s hold"} quiet after the voice (${[...new Set(held.map((s) => (s.hold / 1000).toFixed(1)))].join(", ")} seconds)`);
 if (reel.credits?.files) add("credits", !!reel.credits.written && existsSync(reel.credits.written), `${reel.credits.files} borrowed file${reel.credits.files === 1 ? "" : "s"} credited in a credits file (${reel.credits.needed} require the credit to be shown)`);
@@ -63,6 +83,8 @@ add("file", statSync(reel.out).size > 20000, `file is ${(statSync(reel.out).size
 
 let failed = 0;
 for (const r of rows) { if (!r.ok) failed++; console.log(`  ${r.ok ? "ok  " : "FAIL"}  ${r.text}`); }
+if (reel.draft) console.log("  note  this is a draft: small and quick, to look at. Make the real reel without --draft before posting.");
+if (reel.only) console.log(`  note  this is scene "${reel.only}" alone, not the whole reel.`);
 if (reel.asks) console.log(`  note  ${reel.asks} thing${reel.asks === 1 ? " was" : "s were"} flagged to ask the user about (see "ASK THE USER" above)`);
 console.log(failed ? `check FAIL: ${failed} problem${failed === 1 ? "" : "s"}; the reel is not ready` : `check PASS: ${reel.out}`);
 process.exit(failed ? 1 : 0);

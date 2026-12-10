@@ -33,6 +33,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
       - name: Test pictures, clip and music
         run: node reel-maker/selftest/media.mjs
+      - name: Setup finds everything ready
+        shell: pwsh
+        run: |
+          if ($IsWindows) { ./reel-maker/scripts/setup.ps1 } else { sh reel-maker/scripts/setup.sh }
+          if ($LASTEXITCODE -ne 0) { throw "setup says something is missing" }
       - name: The plan says what is missing
         shell: pwsh
         run: |
@@ -84,6 +89,40 @@ jobs:
           node reel-maker/scripts/make.mjs reel-maker/selftest/reel-art.json --work work-art --out art.mp4
           if ($LASTEXITCODE -eq 0) { throw "a reel was made though a picture is still to be made" }
           $global:LASTEXITCODE = 0
+      - name: "Creator kit: brand, end card, cover, two voices, clip sound, the beat"
+        shell: pwsh
+        run: |
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/creator/reel.json --work work-creator --out creator.mp4
+          $o
+          if ($LASTEXITCODE -ne 0) { throw "the creator reel failed" }
+          foreach ($need in "120 beats a minute", "3 of 3 scene changes land", "logo and handle @quietmornings are on the picture", "closes on your end card", "designed cover", "2 voices speak", "clip's own sound is heard", "3 stressed words") {
+            if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
+          }
+          if (-not (Test-Path creator-cover.jpg)) { throw "no cover was written" }
+      - name: A draft, one scene, and two shapes
+        shell: pwsh
+        run: |
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/creator/reel.json --draft --work work-creator --out draft.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the draft failed" }
+          if (-not ($o -match "words are unchanged")) { throw "the draft made the voices again" }
+          if (-not ($o -match "picture is 540 x 960")) { throw "the draft is not small" }
+          node reel-maker/scripts/make.mjs reel-maker/selftest/creator/reel.json --scene water --draft --work work-creator --out scene.mp4
+          if ($LASTEXITCODE -ne 0) { throw "one scene alone failed" }
+          node reel-maker/scripts/make.mjs reel-maker/selftest/creator/reel.json --shape 9:16,1:1 --draft --work work-creator --out shapes.mp4
+          if ($LASTEXITCODE -ne 0) { throw "two shapes failed" }
+          if (-not ((Test-Path shapes-9x16.mp4) -and (Test-Path shapes-1x1.mp4))) { throw "a shape is missing" }
+      - name: A series, and a script that gets notes
+        shell: pwsh
+        run: |
+          node reel-maker/scripts/series.mjs reel-maker/selftest/creator/series.json --draft
+          if ($LASTEXITCODE -ne 0) { throw "the series failed" }
+          if (-not ((Test-Path reel-maker/selftest/creator/series-out/tip-01-draft.mp4) -and (Test-Path reel-maker/selftest/creator/series-out/tip-02-draft.mp4))) { throw "a reel of the series is missing" }
+          '{"brand":false,"scenes":[{"id":"a","say":"Hello and welcome to this video where we will talk about a great many things today."},{"id":"b","say":"Second."},{"id":"c","say":"Third."}]}' | Set-Content talky.json
+          $o = node reel-maker/scripts/make.mjs talky.json --plan
+          $o
+          foreach ($need in "opening line is", "opens with a greeting", "first scene shows no words", "ends with no words") {
+            if (-not ($o -match [regex]::Escape($need))) { throw "the plan did not note: $need" }
+          }
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes

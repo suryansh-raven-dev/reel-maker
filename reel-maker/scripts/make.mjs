@@ -3,7 +3,11 @@
 // voice-over, pictures and clips in motion, transitions, captions, then a check.
 //   node make.mjs <reel.json> --plan                 what the reel is short of; makes nothing
 //   node make.mjs <reel.json> [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr]
+//   node make.mjs <reel.json> --draft                 a quick small copy to look at before the real one
+//   node make.mjs <reel.json> --scene <id>            only that scene, to check a change
+//   node make.mjs <reel.json> --shape 9:16,1:1        the same reel in several shapes
 //   node make.mjs --voices                            the voices this computer can use
+//   node make.mjs --doctor                            what this computer still needs
 //   node make.mjs <reel.json> --clean                 delete the work folder
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, readdirSync, createReadStream } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
@@ -12,8 +16,8 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
-import { launch, connect, shutdown, parseArgs } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, frameOf, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
+import { launch, connect, shutdown, parseArgs, findBrowser } from "./lib/cdp.mjs";
+import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,14 +34,60 @@ if (args.voices) {
   process.exit(0);
 }
 
+if (args.doctor) {
+  // What this computer has, and what it still needs, before the first reel.
+  const rows = [];
+  const major = Number(process.versions.node.split(".")[0]);
+  rows.push([major >= 18, `Node.js ${process.versions.node}`, "needs Node.js 18 or newer"]);
+  rows.push([has("ffmpeg", "-version") && has("ffprobe", "-version"), "ffmpeg", "macOS: brew install ffmpeg; Windows: winget install ffmpeg; Linux: sudo apt install ffmpeg"]);
+  let browser = null;
+  try { browser = findBrowser(); } catch { /* none */ }
+  rows.push([!!browser, browser ? `a browser (${basename(browser)})` : "a browser", "install Chrome, Edge, Brave or Chromium"]);
+  const py = has("python3") ? "python3" : "python";
+  const neural = has("uv") || spawnSync(py, ["-c", "import edge_tts"], { stdio: "ignore" }).status === 0;
+  rows.push([neural, "the free neural voices", "macOS: brew install uv; Windows: winget install astral-sh.uv; Linux: see docs.astral.sh/uv"]);
+  if (process.platform === "darwin") {
+    const natural = /\S/.test((spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout || "").replace(/No natural voice.*/s, ""));
+    rows.push([natural, "a natural voice on this Mac (optional, for English with nothing sent out)", "System Settings > Accessibility > Read & Speak > System voice: pick a Siri voice once"]);
+  }
+  for (const [ok, what, fix] of rows) console.log(`  ${ok ? "ready  " : "missing"}  ${what}${ok ? "" : `: ${fix}`}`);
+  const missing = rows.filter(([ok, what]) => !ok && !/optional/.test(what)).length;
+  console.log(missing ? `\n${missing} thing${missing === 1 ? "" : "s"} to install before the first reel.` : "\nEverything is ready.");
+  process.exit(missing ? 1 : 0);
+}
+
 const specPath = args._[0];
-if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--prompts [file.md]] [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --clean", 2);
+if (!specPath) die("usage: make.mjs <reel.json> [--plan] [--prompts [file.md]] [--draft] [--scene <id>] [--out <file.mp4>] [--work <dir>] [--shape 9:16|16:9|1:1|4:5|5:4, or several with commas] [--size hd|2k] [--fps 24|30|60] [--range sdr|hdr] | --voices | --doctor | --clean", 2);
 if (!existsSync(specPath)) die(`No reel file at ${specPath}`, 2);
 let spec;
 try { spec = JSON.parse(readFileSync(specPath, "utf8")); } catch (e) { die(`${specPath} is not valid JSON: ${e.message}`, 2); }
 const base = dirname(resolve(specPath));
 const name = basename(specPath).replace(/\.json$/i, "");
-for (const k of ["size", "range", "shape"]) if (args[k]) spec[k] = String(args[k]).toLowerCase();
+// A brand file holds what every reel of a channel shares: colours, captions, look, voice,
+// logo, handle, end card. "brand.json" beside the reel file is used by itself; a reel
+// file's own value always wins. "brand": false leaves it out.
+let brandFrom = null;
+if (spec.brand !== false) {
+  const named = typeof spec.brand === "string" ? resolve(base, spec.brand) : null;
+  if (named && !existsSync(named)) die(`brand: no brand file at ${spec.brand}`, 2);
+  const found = named || (basename(specPath).toLowerCase() !== "brand.json" && existsSync(join(base, "brand.json")) ? join(base, "brand.json") : null);
+  let brand = spec.brand && typeof spec.brand === "object" ? spec.brand : null;
+  if (found) {
+    try { brand = JSON.parse(readFileSync(found, "utf8")); } catch (e) { die(`${found} is not valid JSON: ${e.message}`, 2); }
+    brandFrom = found;
+    // File names in a brand file are beside the brand file.
+    const at = dirname(found);
+    if (typeof brand.logo === "string") brand.logo = resolve(at, brand.logo);
+    if (brand.music && typeof brand.music.file === "string") brand.music = { ...brand.music, file: resolve(at, brand.music.file) };
+  }
+  if (brand) spec = withBrand(spec, brand);
+}
+delete spec.brand;
+for (const k of ["size", "range"]) if (args[k]) spec[k] = String(args[k]).toLowerCase();
+// One shape, or several in one go.
+const shapeList = (args.shape ? String(args.shape).split(",") : spec.shapes || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+if (shapeList.length) spec.shape = shapeList[0];
+if (args.shape) delete spec.shapes;
 if (args.fps) spec.fps = Number(args.fps);
 const work = resolve(args.work || join(tmpdir(), `reel-maker-${name}`));
 if (args.clean) { rmSync(work, { recursive: true, force: true }); console.log(`Deleted ${work}`); process.exit(0); }
@@ -48,8 +98,35 @@ const problems = specProblems(spec, base, { pending });
 if (problems.length) die(`The reel file is not ready:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
 for (const tool of ["ffmpeg", "ffprobe"]) if (!has(tool, "-version")) die(`${tool} is not installed. Install ffmpeg (macOS: brew install ffmpeg; Windows: winget install ffmpeg; Linux: apt install ffmpeg).`);
 
+if (shapeList.length > 1 && !args.plan && !args.prompts) {
+  const bad = shapeList.find((x) => !SHAPES[shapeOf({ shape: x })]);
+  if (bad) die(`shape: "${bad}" is not one of: ${Object.keys(SHAPES).join(", ")}`);
+  // Each shape is its own run in the same work folder, so the voice is made once.
+  const self = fileURLToPath(import.meta.url), stem = (args.out ? resolve(args.out) : join(base, `${name}${args.draft ? "-draft" : ""}.mp4`)).replace(/\.mp4$/i, "");
+  const pass = Object.entries(args).filter(([k]) => !["_", "shape", "out", "work"].includes(k)).flatMap(([k, v]) => (v === true ? [`--${k}`] : [`--${k}`, String(v)]));
+  const made = [];
+  for (const sh of shapeList) {
+    const file = `${stem}-${shapeOf({ shape: sh }).replace(":", "x")}.mp4`;
+    console.log(`\n==== ${shapeOf({ shape: sh })} ====`);
+    const r = spawnSync(process.execPath, [self, specPath, ...pass, "--shape", sh, "--out", file, "--work", work], { stdio: "inherit" });
+    if (r.status !== 0) die(`\nThe ${sh} reel failed; ${made.length} of ${shapeList.length} shapes were made.`, r.status || 1);
+    made.push(file);
+  }
+  console.log(`\nMade ${made.length} shapes:\n${made.map((x) => `  ${x}`).join("\n")}`);
+  process.exit(0);
+}
+prepare(spec);
+if (args.scene) {
+  // One scene alone, to look at a change without making the whole reel.
+  const only = spec.scenes.find((s) => s.id === String(args.scene));
+  if (!only) die(`--scene: "${args.scene}" is not a scene's id (${spec.scenes.map((s) => s.id).join(", ")})`, 2);
+  spec.scenes = [only];
+  spec.sounds = (spec.sounds || []).filter((x) => x.at === only.id);
+  delete spec.cover;
+}
+if (args.draft) { spec.draft = true; spec.fps = DRAFT.fps; spec.range = "sdr"; }
 const size = frameOf(spec), fps = spec.fps || 30, range = spec.range || "sdr", language = spec.language || "en";
-const out = resolve(args.out || join(base, `${name}.mp4`));
+const out = resolve(args.out || join(base, `${name}${args.scene ? `-${args.scene}` : ""}${args.draft ? "-draft" : ""}.mp4`));
 const theme = { background: ["#141a2e", "#3b1d5c"], text: "#ffffff", accent: "#ffd60a", ...(spec.theme || {}) };
 if (!Array.isArray(theme.background)) theme.background = [theme.background, theme.background];
 const captionSet = { style: "karaoke", position: "bottom", uppercase: false, ...(spec.captions || {}) };
@@ -70,11 +147,14 @@ for (const s of spec.scenes) {
   if (pending && s.art && !existsSync(file)) { media[s.id] = { kind: "image", source: file, waiting: true }; continue; }
   const info = probe(file);
   if (!info?.width) die(`Scene "${s.id}": ${s.media} could not be read as a picture or a video.`);
-  media[s.id] = { kind: kindOf(file), source: file, start: Number(s.mediaStart || 0), ...info };
+  media[s.id] = { kind: kindOf(file), source: file, start: Number(s.mediaStart || 0), end: s.mediaEnd, ...info };
+  if (s.clipSound && !/audio/.test(spawnSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout || "")) die(`Scene "${s.id}": clipSound keeps the clip's own sound, but ${s.media} has no sound.`);
 }
 
 const report = (timeline) => {
-  const { ask, note } = shortfalls(spec, timeline, media);
+  let { ask, note } = shortfalls(spec, timeline, media);
+  // One scene alone is short by design.
+  if (args.scene) ask = ask.filter((a) => !/^The reel is only/.test(a));
   for (const a of ask) console.log(`ASK THE USER: ${a}`);
   for (const n of note) console.log(`note: ${n}`);
   return ask.length;
@@ -102,6 +182,7 @@ if (args.prompts) {
 
 if (args.plan) {
   const timeline = buildTimeline(spec, null);
+  if (brandFrom) console.log(`Brand: ${brandFrom}`);
   console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${LANGUAGES[language]} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
   for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${media[s.id]?.waiting ? "a picture still to be made" : media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}`);
   const waiting = spec.scenes.filter((s) => s.art && s.media && !existsSync(mediaPath(s.media, base)));
@@ -121,19 +202,46 @@ const step = (label, cmd, argv, opts = {}) => {
 
 // Voice. On a Mac a natural on-device voice when there is one; otherwise, and
 // for Hindi, a free neural voice. "offline": true keeps everything on the Mac.
-const spoken = spec.scenes.filter((s) => s.say && !s.voice).map((s) => ({ id: s.id, say: s.say }));
+// A reel may have several speakers, each a voice of its own; scenes that name none use the reel's voice.
+const spoken = spec.scenes.filter((s) => s.say && !s.voice).map((s) => ({ id: s.id, say: s.say, speaker: s.speaker || "" }));
 let narration = {};
 if (spoken.length) {
-  const voiced = join(work, "voiced.json");
-  const neuralNamed = /Neural$/.test(spec.voice || "");
-  const macNatural = process.platform === "darwin" && !neuralNamed && (spec.voice || spec.offline || (language === "en" && /\S/.test(spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout.replace(/No natural voice.*/s, ""))));
   if (spec.offline && process.platform !== "darwin") die('"offline": true needs a Mac for now: on Windows and Linux the voice is the free neural one, which needs internet.');
-  writeFileSync(voiced, JSON.stringify({ voice: spec.voice, rate: spec.rate, language: VOICE_LANGUAGE[language] || language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: spoken }));
-  if (macNatural) step("voice (on this Mac)", "swift", [join(here, "narrate.swift"), voiced, work]);
-  else { const [cmd, argv] = edge([voiced, work]); step("voice (neural)", cmd, argv); }
-  const made = JSON.parse(readFileSync(join(work, "narration.json"), "utf8"));
-  for (const row of made.scenes) narration[row.id] = row;
-  narration.voice = made.voice; narration.voiceName = made.voiceName;
+  const groups = new Map();
+  for (const s of spoken) {
+    const who = s.speaker ? spec.speakers[s.speaker] : null;
+    const set = who ? (typeof who === "string" ? { voice: who, rate: spec.rate } : { voice: who.voice, rate: who.rate ?? spec.rate }) : { voice: spec.voice, rate: spec.rate };
+    if (!groups.has(s.speaker)) groups.set(s.speaker, { ...set, scenes: [] });
+    groups.get(s.speaker).scenes.push({ id: s.id, say: s.say });
+  }
+  let natural = null;
+  const macHasNatural = () => (natural ??= /\S/.test((spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout || "").replace(/No natural voice.*/s, "")));
+  const names = [];
+  for (const [who, g] of groups) {
+    const tag = who ? `-${who}` : "", label = who ? ` (${who})` : "";
+    const job = JSON.stringify({ voice: g.voice, rate: g.rate, language: VOICE_LANGUAGE[language] || language, offline: !!spec.offline, pronounce: spec.pronounce, respell: spec.respell, scenes: g.scenes });
+    const jobFile = join(work, `voiced${tag}.json`), kept = join(work, `narration${tag}.json`);
+    let made = null;
+    // Words that did not change since the last run keep their voice: a revision does not wait for it again.
+    if (existsSync(jobFile) && existsSync(kept) && readFileSync(jobFile, "utf8") === job) {
+      try { const old = JSON.parse(readFileSync(kept, "utf8")); if (old.scenes.every((r) => existsSync(join(work, r.file)))) made = old; } catch { /* made again below */ }
+    }
+    if (made) console.log(`\n== voice${label}: the words are unchanged, so the voice from the last run is used`);
+    else {
+      rmSync(kept, { force: true });
+      writeFileSync(jobFile, job);
+      const macNatural = process.platform === "darwin" && !/Neural$/.test(g.voice || "") && (g.voice || spec.offline || (language === "en" && macHasNatural()));
+      if (macNatural) step(`voice${label} (on this Mac)`, "swift", [join(here, "narrate.swift"), jobFile, work]);
+      else { const [cmd, argv] = edge([jobFile, work]); step(`voice${label} (neural)`, cmd, argv); }
+      made = JSON.parse(readFileSync(join(work, "narration.json"), "utf8"));
+      writeFileSync(kept, JSON.stringify(made));
+    }
+    for (const row of made.scenes) narration[row.id] = row;
+    names.push(made.voiceName || made.voice);
+    if (!narration.voice) narration.voice = made.voice;
+  }
+  narration.voices = [...new Set(names)];
+  if (narration.voices.length > 1) narration.voice = narration.voices.join(" and ");
   // A voice that reports fewer word marks than there are words still gets every word a time.
   for (const s of spoken) {
     const row = narration[s.id], tokens = s.say.trim().split(/\s+/);
@@ -166,7 +274,43 @@ for (const sc of own) {
 }
 if (own.length && !narration.voice) narration.voice = "your own recording";
 
-const timeline = buildTimeline(spec, narration);
+// The music's beat: how loud each instant is, where that rises sharply (an onset), and the
+// steady spacing and starting point that catch the most onsets. Nothing is found in music
+// with no steady pulse, and then scene changes follow the voice as before.
+function findBeat(file) {
+  const r = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-t", "120", "-vn", "-ac", "1", "-ar", "11025", "-f", "s16le", "-"], { maxBuffer: 1 << 26 });
+  if (r.status !== 0 || !r.stdout || r.stdout.length < 11025 * 2 * 4) return null;
+  const hop = 128, rate = 11025 / hop, n = Math.floor(r.stdout.length / 2 / hop);
+  const loud = new Float64Array(n);
+  for (let i = 0; i < n; i++) { let e = 0; for (let k = 0; k < hop; k++) { const v = r.stdout.readInt16LE((i * hop + k) * 2) / 32768; e += v * v; } loud[i] = Math.log10(1e-4 + e / hop); }
+  const rise = new Float64Array(n);
+  for (let i = 1; i < n; i++) rise[i] = Math.max(0, loud[i] - loud[i - 1]);
+  const onset = new Float64Array(n);
+  for (let i = 1; i < n - 1; i++) onset[i] = 0.25 * rise[i - 1] + 0.5 * rise[i] + 0.25 * rise[i + 1];
+  const mean = onset.reduce((a, b) => a + b, 0) / n;
+  if (!(mean > 0)) return null;
+  const at = (x) => { const i = Math.floor(x), part = x - i; return i + 1 < n ? onset[i] * (1 - part) + onset[i + 1] * part : 0; };
+  const score = (P, ph) => { let sum = 0, c = 0; for (let x = ph; x < n - 1; x += P) { sum += at(x); c++; } return c ? sum / c : 0; };
+  let best = { score: 0 };
+  // From 70 to 180 beats a minute, every spacing and every starting point.
+  for (let P = (rate * 60) / 180; P <= (rate * 60) / 70; P += 0.02) for (let ph = 0; ph < P; ph += 1) { const s = score(P, ph); if (s > best.score) best = { P, ph, score: s }; }
+  if (!best.P) return null;
+  for (let P = best.P - 0.02; P <= best.P + 0.02; P += 0.002) for (let ph = Math.max(0, best.ph - 1); ph <= best.ph + 1; ph += 0.1) { const s = score(P, ph); if (s > best.score) best = { P, ph, score: s }; }
+  // A pulse twice as fast that is nearly as strong is the one a listener taps to.
+  const half = best.P / 2;
+  if (half >= (rate * 60) / 180 && score(half, best.ph % half) > best.score * 0.85) best = { P: half, ph: best.ph % half, score: score(half, best.ph % half) };
+  const strength = best.score / mean;
+  if (strength < 2.2) return { weak: true, strength };
+  return { bpm: Math.round((60 * rate) / best.P), first: (best.ph / rate) * 1000, every: (best.P / rate) * 1000, until: (n / rate) * 1000, strength };
+}
+let beat = null;
+if (spec.music?.file && spec.music.beat) {
+  console.log("\n== beat");
+  const found = findBeat(mediaPath(spec.music.file, base));
+  if (found && !found.weak) { beat = found; console.log(`  ${beat.bpm} beats a minute: each scene is held a moment longer so the next one arrives on a beat`); }
+  else console.log("  note: no steady beat was found in this music, so scene changes follow the voice.");
+}
+const timeline = buildTimeline(spec, narration, beat);
 const captions = buildCaptions(timeline, captionSet.style);
 console.log(`\n== plan\n${timeline.scenes.length} scenes, ${(timeline.total / 1000).toFixed(1)} seconds, ${size.name}, ${fps} fps, ${range.toUpperCase()}`);
 const asks = report(timeline);
@@ -187,7 +331,8 @@ timeline.scenes.forEach((s, i) => {
     const dir = join(work, "media", tag);
     rmSync(dir, { recursive: true, force: true }); mkdirSync(dir);
     const seconds = (s.dur + Math.max(TRANSITION_MS, timeline.scenes[i + 1]?.transitionMs || 0) + 200) / 1000;
-    ffq(["-ss", String(m.start), "-i", m.source, "-t", seconds.toFixed(3), "-an", "-vf", `fps=${fps},${scale}`, "-q:v", "3", join(dir, "%05d.jpg")]);
+    // From where the clip starts to where it is cut, slowed or sped up as asked.
+    ffq(["-ss", String(m.start), ...(m.end !== undefined ? ["-to", String(m.end)] : []), "-i", m.source, "-t", seconds.toFixed(3), "-an", "-vf", `${s.speed !== 1 ? `setpts=PTS/${s.speed},` : ""}fps=${fps},${scale}`, "-q:v", "3", join(dir, "%05d.jpg")]);
     const frames = readdirSync(dir).length;
     if (!frames) die(`Scene "${s.id}": no frames could be read from ${basename(m.source)}.`);
     s.media = { kind: "video", dir: tag, frames };
@@ -199,7 +344,12 @@ timeline.scenes.forEach((s, i) => {
 const frames = Math.ceil((timeline.total / 1000) * fps);
 const look = lookOf(spec);
 const FONTS = [["Judson", "Judson-Regular.ttf", "400", "normal"], ["Judson", "Judson-Bold.ttf", "700", "normal"], ["Judson", "Judson-Italic.ttf", "400", "italic"], ["Tiro Devanagari Sanskrit", "TiroDevanagariSanskrit-Regular.ttf", "400", "normal"], ["Tiro Devanagari Sanskrit", "TiroDevanagariSanskrit-Italic.ttf", "400", "italic"]].map(([family, file, weight, style]) => ({ family, file, weight, style }));
-const page = { W: size.W, H: size.H, fps, total: timeline.total, theme, effects: look.effects, type: look.type, fonts: FONTS, captions: captionSet, progress: !!spec.progress, scenes: timeline.scenes, captionList: captions };
+// The channel's marks: a logo and a handle in a corner of every frame, and on the end card.
+let logoFile = null;
+if (spec.logo) { ffq(["-i", mediaPath(spec.logo, base), "-frames:v", "1", "-vf", "scale='min(800,iw)':-2:flags=lanczos", join(work, "media", "logo.png")]); logoFile = "logo.png"; }
+const marked = spec.watermark !== false && (logoFile || spec.handle);
+const brand = { logo: logoFile, handle: spec.handle || null, watermark: marked ? { position: "top-left", opacity: 0.9, ...(spec.watermark || {}) } : null };
+const page = { W: size.W, H: size.H, fps, total: timeline.total, theme, brand, cover: spec.cover?.text ? spec.cover : null, effects: look.effects, type: look.type, fonts: FONTS, captions: captionSet, progress: !!spec.progress, scenes: timeline.scenes, captionList: captions };
 const server = createServer((req, res) => {
   const path = decodeURIComponent(req.url.split("?")[0]);
   if (path === "/") return res.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas><script type="module" src="/page.js"></script>');
@@ -209,7 +359,7 @@ const server = createServer((req, res) => {
   if (path === "/timeline.json") return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(page));
   const file = normalize(join(work, path));
   if (!file.startsWith(join(work, "media") + sep) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": "image/jpeg" });
+  res.writeHead(200, { "content-type": /\.png$/i.test(file) ? "image/png" : "image/jpeg" });
   createReadStream(file).pipe(res);
 });
 server.listen(0, "127.0.0.1");
@@ -236,6 +386,9 @@ const captionFit = await cdp.evaluate("window.captionFit()");
 const styled = look.effects.glow > 0 || look.effects.vignette > 0 || look.effects.grain > 0 || look.effects.grade !== "none" || look.effects.particles !== "none";
 const lookProof = styled ? await cdp.evaluate(`window.lookProof(${Math.floor((timeline.total / 2000) * fps)})`, { awaitPromise: true }) : null;
 const typeOk = await cdp.evaluate("window.typeOk()");
+// Proof that the channel's mark is on the picture, measured the same way.
+const markAt = timeline.scenes.find((s) => !s.endCard) ? Math.floor((timeline.scenes[0].dur / 2000) * fps) : 0;
+const markProof = brand.watermark && !timeline.scenes[0].endCard ? await cdp.evaluate(`window.markProof(${markAt})`, { awaitPromise: true }) : null;
 
 const silent = join(work, "picture.mp4");
 const input = ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-"];
@@ -249,7 +402,7 @@ if (range === "hdr") {
     "-color_primaries", "bt2020", "-color_trc", "arib-std-b67", "-colorspace", "bt2020nc", "-color_range", "tv"];
 } else {
   encode = ["-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv",
-    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high", "-pix_fmt", "yuv420p",
+    "-c:v", "libx264", "-preset", spec.draft ? "veryfast" : "medium", "-crf", spec.draft ? "27" : "17", "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv"];
 }
@@ -267,6 +420,8 @@ for (let i = 0; i < frames; i++) {
   if (i % (fps * 5) === 0) console.log(`  ${Math.round((i / frames) * 100)}%`);
 }
 ffmpeg.stdin.end();
+// A designed cover: one picture from the reel under a large title, in place of a plain frame.
+if (page.cover) { const url = await cdp.evaluate("window.cover()", { awaitPromise: true }); cover = Buffer.from(url.slice(url.indexOf(",") + 1), "base64"); }
 const [code] = await done;
 await shutdown(cdp, child, profile);
 server.close();
@@ -282,6 +437,19 @@ timeline.scenes.filter((s) => s.audio).forEach((s) => {
   inputs.push("-i", join(work, s.audio));
   chain.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${s.voiceAt}:all=1[v${n}]`);
   voices.push(`[v${n}]`);
+});
+// A clip's own sound, when the scene keeps it: cut and paced as the picture is, at the
+// level of the voices, and in the voice's place so the music dips under it too.
+const clipSounds = [];
+timeline.scenes.filter((s) => s.clipSound && media[s.id]?.kind === "video").forEach((s) => {
+  const m = media[s.id], n = count(), d = s.dur / 1000;
+  const span = Math.min(d * s.speed, (m.end ?? m.seconds) - m.start);
+  inputs.push("-ss", String(m.start), "-t", Math.max(0.1, span).toFixed(3), "-i", m.source);
+  const tempo = s.speed === 1 ? "" : s.speed > 2 ? `atempo=2,atempo=${(s.speed / 2).toFixed(4)},` : s.speed < 0.5 ? `atempo=0.5,atempo=${(s.speed / 0.5).toFixed(4)},` : `atempo=${s.speed},`;
+  chain.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,${tempo}volume=${gainTo(m.source, -20).toFixed(1)}dB,volume=${s.clipSound},afade=t=in:d=0.12,afade=t=out:st=${Math.max(0, span / s.speed - 0.2).toFixed(2)}:d=0.2,adelay=${s.start}:all=1[c${n}]`);
+  voices.push(`[c${n}]`);
+  clipSounds.push({ id: s.id, at: s.start, volume: s.clipSound });
+  console.log(`  clip sound: ${s.id} at ${(s.start / 1000).toFixed(1)}s${s.speed !== 1 ? `, at ${s.speed} times its speed` : ""}`);
 });
 const sil = count();
 inputs.push("-f", "lavfi", "-t", total, "-i", "anullsrc=r=48000:cl=stereo");
@@ -336,6 +504,6 @@ if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pic
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
 if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
-console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);
+console.log(`\n${spec.draft ? "Draft (small and quick, to look at; not for posting)" : args.scene ? "One scene" : "Reel"}: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

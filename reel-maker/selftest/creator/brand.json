@@ -1,0 +1,7 @@
+{
+  "handle": "@quietmornings",
+  "logo": "../media/logo.png",
+  "theme": { "accent": "#f2b84b" },
+  "captions": { "style": "karaoke", "position": "bottom" },
+  "endCard": { "text": "Follow for more", "seconds": 2.4 }
+}

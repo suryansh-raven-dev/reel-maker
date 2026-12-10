@@ -1,0 +1,23 @@
+{
+  "title": "Gita 2.47",
+  "language": "en",
+  "brand": false,
+  "look": "cinematic",
+  "fps": 24,
+  "effects": { "grain": 0 },
+  "theme": { "accent": "#f2b84b" },
+  "captions": { "style": "minimal", "position": "bottom" },
+  "cover": { "text": "Your right is\nto the *work*", "scene": "verse", "at": 5.5 },
+  "sounds": [
+    { "sound": "bell", "at": "verse", "offset": 0.4, "volume": 0.5 },
+    { "sound": "drone", "at": "verse", "offset": 1, "volume": 0.3, "seconds": 7 },
+    { "sound": "bell", "at": "close", "offset": 0.4, "volume": 0.4 }
+  ],
+  "scenes": [
+    { "id": "verse", "text": "कर्मण्येवाधिकारस्ते\nमा फलेषु कदाचन", "textPosition": "middle", "seconds": 7, "media": "media/krishna-arjuna.jpg", "camera": { "from": { "x": 0.35, "y": 0.52, "zoom": 2.6 }, "to": "whole" } },
+    { "id": "meaning", "text": "Your right is to the *work* alone", "say": "You have a right to the *work* alone, never to its fruits.", "hold": 1, "media": "media/krishna-arjuna.jpg", "camera": { "from": { "x": 0.64, "y": 0.45, "zoom": 2.4 }, "to": { "x": 0.5, "y": 0.5, "zoom": 1.3 } }, "transitionSeconds": 1.8 },
+    { "id": "lotus", "text": "Let the fruit go", "say": "Do the work in front of you, and let the fruit go.", "hold": 1, "media": "media/lotus.jpg", "camera": { "from": "whole", "to": "center" }, "transitionSeconds": 1.8 },
+    { "id": "close", "text": "Bhagavad Gita 2.47", "textPosition": "middle", "seconds": 3.4, "transitionSeconds": 1.5 }
+  ],
+  "post": { "title": "Your right is to the work alone", "caption": "Bhagavad Gita 2.47: do the work in front of you, and let the fruit go.", "hashtags": ["bhagavadgita", "gita", "shorts"] }
+}

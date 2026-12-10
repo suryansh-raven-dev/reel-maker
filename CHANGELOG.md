@@ -1,5 +1,27 @@
 # Changes
 
+## 1.8.0
+
+For people who run a channel.
+
+- **A brand file** (`brand.json`): colours, captions, look, voice, logo, handle and end
+  card, saved once and applied to every reel made in that folder.
+- **A watermark**: the logo and handle in a corner of every frame.
+- **An end card**: a closing scene with the logo, a line and the handle, added by itself.
+- **A designed cover**: one picture from the reel under a large title (`cover`).
+- **Drafts**: `--draft` makes a small quick copy; `--scene <id>` makes one scene alone;
+  a voice whose words did not change is not made again.
+- **Several shapes in one go**: `--shape 9:16,1:1`, or `shapes` in the reel or brand file.
+- **A series**: `series.mjs` makes many matching reels from one template and a list.
+- **A clip's own sound** (`clipSound`), **speed** (`speed`) and **an end cut** (`mediaEnd`).
+- **Two or more voices** in one reel (`speakers`, `speaker`).
+- **Stressed words**: `*word*` takes the accent colour in captions and on-screen words.
+- **On the beat**: `"beat": true` in `music` lands scene changes on the music's beat.
+- **Script notes** in the plan: a long or greeting opening, no words in the first scene,
+  too many words on screen, a scene that drags, no ending.
+- **One-step setup**: `setup.sh` and `setup.ps1` install what is missing; `--doctor`
+  says what is ready.
+
 ## 1.7.0
 
 - Prompts for AI pictures: `art` on the reel (one style line, fixed descriptions of who

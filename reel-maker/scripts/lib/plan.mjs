@@ -5,6 +5,8 @@ import { resolve, extname, isAbsolute } from "node:path";
 
 // A size is the frame's short side; a shape is its proportions (width : height).
 export const SIZES = { hd: 1080, "2k": 1440 };
+// A draft is a quick look before the real thing: half the size, half the frames.
+export const DRAFT = { short: 540, fps: 15 };
 export const SHAPES = {
   "9:16": { w: 9, h: 16, name: "vertical", for: "YouTube Shorts, Instagram Reels, TikTok" },
   "16:9": { w: 16, h: 9, name: "wide", for: "YouTube, websites, presentations" },
@@ -16,10 +18,10 @@ const SHAPE_WORDS = { vertical: "9:16", wide: "16:9", square: "1:1", portrait: "
 export const shapeOf = (spec) => SHAPE_WORDS[String(spec.shape || "").toLowerCase()] || spec.shape || "9:16";
 // The frame in pixels: even numbers, the short side set by the size.
 export function frameOf(spec) {
-  const shape = shapeOf(spec), s = SHAPES[shape], short = SIZES[spec.size || "hd"];
+  const shape = shapeOf(spec), s = SHAPES[shape], short = spec.draft ? DRAFT.short : SIZES[spec.size || "hd"];
   const even = (n) => Math.round(n / 2) * 2;
   const W = s.w <= s.h ? short : even((short * s.w) / s.h), H = s.w <= s.h ? even((short * s.h) / s.w) : short;
-  return { W, H, shape, name: `${(spec.size || "hd") === "2k" ? "2K" : "HD"} ${s.name} (${W} x ${H}, ${shape})` };
+  return { W, H, shape, name: `${spec.draft ? "Draft" : (spec.size || "hd") === "2k" ? "2K" : "HD"} ${s.name} (${W} x ${H}, ${shape})` };
 }
 export const FPS = [24, 30, 60];
 export const RANGES = ["sdr", "hdr"];
@@ -38,6 +40,49 @@ export const VOICE_LANGUAGE = { hinglish: "hi", sa: "hi" };
 // Sounds the skill can make by itself, with no file.
 export const BUILT_IN_SOUNDS = ["bell", "drone"];
 export const HOLD_MAX = 8;
+export const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+export const SPEED_RANGE = [0.25, 4];
+// What a brand file may set for every reel of a channel. A reel file's own value wins.
+export const BRAND_KEYS = ["theme", "captions", "look", "effects", "type", "voice", "rate", "language", "music", "hold", "speakers", "logo", "handle", "watermark", "endCard", "size", "shape", "shapes", "fps", "progress", "pronounce", "respell", "offline"];
+export function withBrand(spec, brand) {
+  const out = { ...spec };
+  const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
+  for (const [k, v] of Object.entries(brand || {})) {
+    if (!BRAND_KEYS.includes(k)) continue;
+    if (out[k] === undefined) out[k] = v;
+    else if (plain(v) && plain(out[k])) out[k] = { ...v, ...out[k] };
+  }
+  return out;
+}
+// "*word*" in what is said or shown stresses it: the word takes the accent colour.
+// Returns the words without the marks, and which words (counted across spaces) were marked.
+export function stressOf(str) {
+  const marks = [];
+  let on = false, n = 0;
+  const clean = String(str || "").split("\n").map((line) => line.split(/(\s+)/).map((tok) => {
+    if (!tok.trim()) return tok;
+    let t = tok;
+    if (t.startsWith("*") && t.length > 1) { on = true; t = t.slice(1); }
+    const closes = /\*[.,;:!?।॥"')]*$/.test(t);
+    if (closes) t = t.replace(/\*([.,;:!?।॥"')]*)$/, "$1");
+    if (on) marks.push(n);
+    if (closes) on = false;
+    n++;
+    return t;
+  }).join("")).join("\n");
+  return { clean, marks };
+}
+// Readies a checked reel file for making: stress marks are taken out of the words, and
+// the brand's end card becomes the last scene.
+export function prepare(spec) {
+  for (const s of spec.scenes) {
+    if (s.say) { const r = stressOf(s.say); s.say = r.clean; s.sayStress = r.marks; }
+    if (s.text) { const r = stressOf(s.text); s.text = r.clean; s.textStress = r.marks; }
+  }
+  if (spec.cover?.text) { const r = stressOf(spec.cover.text); spec.cover = { ...spec.cover, text: r.clean, stress: r.marks }; }
+  if (spec.endCard && !spec.scenes.some((s) => s.endCard)) spec.scenes.push({ id: "end-card", text: spec.endCard.text || "Follow for more", textPosition: "middle", seconds: spec.endCard.seconds || 2.8, endCard: true, ...(spec.endCard.transition ? { transition: spec.endCard.transition } : {}) });
+  return spec;
+}
 const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
 export const TRANSITIONS = ["cut", "fade", "dissolve", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
@@ -115,6 +160,45 @@ export function specProblems(spec, base, { pending = false } = {}) {
   one("captions.position", spec.captions?.position, POSITIONS);
   one("look", spec.look, Object.keys(LOOKS));
   one("type", spec.type, TYPES);
+  const fileProblem = (label, value, types, what) => {
+    if (typeof value !== "string" || /^[a-z]+:\/\//i.test(value)) return out.push(`${label} is ${what} on this computer, not a web address`);
+    const file = mediaPath(value, base);
+    if (!existsSync(file) || !statSync(file).isFile()) out.push(`${label}: file not found: ${value}`);
+    else if (!types.includes(extname(file).toLowerCase())) out.push(`${label}: ${value} is not ${what} (${types.join(" ")})`);
+  };
+  if (spec.logo !== undefined) fileProblem("logo", spec.logo, IMAGE_TYPES, "a picture");
+  if (spec.handle !== undefined && (typeof spec.handle !== "string" || !spec.handle.trim() || letters(spec.handle) > 40)) out.push('handle is your channel\'s name as it should show, such as "@yourchannel" (40 characters at most)');
+  if (spec.watermark !== undefined && spec.watermark !== false) {
+    const w = spec.watermark;
+    if (!w || typeof w !== "object") out.push('watermark: write it as { "position": "top-left", "opacity": 0.85 }, or false for none');
+    else { one("watermark.position", w.position, CORNERS); if (w.opacity !== undefined && !(typeof w.opacity === "number" && w.opacity >= 0.1 && w.opacity <= 1)) out.push("watermark.opacity is from 0.1 to 1"); }
+    if (!spec.logo && !spec.handle) out.push('watermark needs a "logo" or a "handle" to show');
+  }
+  if (spec.endCard !== undefined && spec.endCard !== false) {
+    const e = spec.endCard;
+    if (!e || typeof e !== "object") out.push('endCard: write it as { "text": "Follow for more", "seconds": 3 }, or false for none');
+    else {
+      if (e.text !== undefined && (typeof e.text !== "string" || e.text.split("\n").length > 3 || e.text.split("\n").some((l) => letters(l) > 40))) out.push("endCard.text: 3 lines at most, each under 40 characters");
+      if (e.seconds !== undefined && !(typeof e.seconds === "number" && e.seconds >= 1.5 && e.seconds <= 8)) out.push("endCard.seconds is from 1.5 to 8");
+      one("endCard.transition", e.transition, TRANSITIONS);
+    }
+  }
+  if (spec.cover !== undefined) {
+    const c = spec.cover;
+    if (!c || typeof c !== "object" || typeof c.text !== "string" || !c.text.trim()) out.push('cover: write it as { "text": "3 habits for calmer mornings", "scene": "hook" }');
+    else {
+      if (c.text.split("\n").length > 4 || c.text.split("\n").some((l) => letters(l) > 32)) out.push("cover.text: 4 lines at most, each under 32 characters, so it reads on a small picture");
+      if (c.scene !== undefined && !(Array.isArray(spec.scenes) && spec.scenes.some((s) => s.id === c.scene))) out.push(`cover.scene: "${c.scene}" is not a scene's id`);
+      if (c.at !== undefined && !(typeof c.at === "number" && c.at >= 0)) out.push("cover.at is seconds into the cover's scene");
+      one("cover.textPosition", c.textPosition, POSITIONS);
+    }
+  }
+  if (spec.shapes !== undefined && !(Array.isArray(spec.shapes) && spec.shapes.length && spec.shapes.every((x) => SHAPES[shapeOf({ shape: x })]))) out.push(`shapes: a list of shapes to make in one go, from: ${Object.keys(SHAPES).join(", ")}`);
+  if (spec.speakers !== undefined) {
+    const ok = spec.speakers && typeof spec.speakers === "object" && !Array.isArray(spec.speakers) && Object.entries(spec.speakers).every(([k, v]) => /^[a-z0-9-]+$/.test(k) && ((typeof v === "string" && v.trim()) || (v && typeof v === "object" && typeof v.voice === "string" && (v.rate === undefined || (typeof v.rate === "number" && v.rate >= 0.5 && v.rate <= 2)))));
+    if (!ok) out.push('speakers: a name in small letters for each voice: { "guide": "en-US-GuyNeural", "friend": { "voice": "en-US-AriaNeural", "rate": 1.05 } }');
+  }
+  if (spec.music && spec.music.beat !== undefined && typeof spec.music.beat !== "boolean") out.push("music.beat is true (scene changes land on the music's beat) or false");
   if (spec.effects !== undefined) {
     const e = spec.effects;
     if (!e || typeof e !== "object" || Array.isArray(e)) out.push('effects: write it as { "glow": 0.6, "vignette": 0.6, "grain": 0.4, "grade": "warm", "particles": "dust" }');
@@ -148,6 +232,26 @@ export function specProblems(spec, base, { pending = false } = {}) {
         else if (s.lineStarts.length !== lines) out.push(`${name}: lineStarts has ${s.lineStarts.length} times but "say" has ${lines} line${lines === 1 ? "" : "s"} (separate lines with \\n)`);
       }
     } else if (s.lineStarts !== undefined) out.push(`${name}: lineStarts times the captions of your own recording; it needs "voice"`);
+    if (s.endCard) { /* made from the brand's end card */ }
+    else if (s.id === "end-card" && spec.endCard) out.push(`${name}: the id "end-card" is taken by the end card`);
+    if (s.speaker !== undefined) {
+      if (!spec.speakers || !spec.speakers[s.speaker]) out.push(`${name}: speaker "${s.speaker}" is not in "speakers"`);
+      if (s.voice) out.push(`${name}: a scene has a speaker (a made voice) or a voice (your recording), not both`);
+    }
+    const isClip = s.media && kindOf(s.media) === "video";
+    if (s.clipSound !== undefined) {
+      if (!(typeof s.clipSound === "boolean" || (typeof s.clipSound === "number" && s.clipSound > 0 && s.clipSound <= 1))) out.push(`${name}: clipSound is true (keep the clip's own sound) or a volume above 0 and at most 1`);
+      if (!isClip) out.push(`${name}: clipSound keeps a video clip's own sound; this scene has no video`);
+    }
+    if (s.speed !== undefined) {
+      if (!(typeof s.speed === "number" && s.speed >= SPEED_RANGE[0] && s.speed <= SPEED_RANGE[1])) out.push(`${name}: speed is from ${SPEED_RANGE[0]} (slow motion) to ${SPEED_RANGE[1]} (fast), 1 is as filmed`);
+      if (!isClip) out.push(`${name}: speed is for a video clip; this scene has no video`);
+    }
+    for (const k of ["mediaStart", "mediaEnd"]) if (s[k] !== undefined && !(typeof s[k] === "number" && s[k] >= 0)) out.push(`${name}: ${k} is seconds into the clip`);
+    if (s.mediaEnd !== undefined) {
+      if (!isClip) out.push(`${name}: mediaEnd cuts a video clip; this scene has no video`);
+      else if (typeof s.mediaEnd === "number" && s.mediaEnd - (s.mediaStart || 0) < 0.3) out.push(`${name}: mediaEnd comes after mediaStart, by 0.3 seconds or more`);
+    }
     if (s.hold !== undefined && !(typeof s.hold === "number" && s.hold >= 0 && s.hold <= HOLD_MAX)) out.push(`${name}: hold is the quiet seconds after the voice, from 0 to ${HOLD_MAX}`);
     if (s.voice) { /* any script: the voice is the person's own */ }
     else if (s.say && script && !script.test.test(s.say)) out.push(`${name}: a ${LANGUAGES[language]} reel is spoken from ${script.name} script; "say" has none`);
@@ -272,34 +376,60 @@ export function artPrompts(spec, timeline) {
 }
 
 // Scenes placed on the clock. narration: narration.json's scenes by id, or null to estimate.
-export function buildTimeline(spec, narration) {
-  let at = 0;
+// beat: { first, every, until } in milliseconds, when scene changes should land on the music's beat.
+export function buildTimeline(spec, narration, beat) {
   const look = lookOf(spec);
-  const lengths = [];
-  const scenes = spec.scenes.map((s, i) => {
+  // First the lengths, then the transitions (each depends on its neighbours' lengths).
+  const pre = spec.scenes.map((s, i) => {
     const voiced = narration?.[s.id];
     const spoken = !!(s.say || s.voice);
     const audioMs = spoken ? (voiced ? voiced.ms : estimateMs(s.say || "", spec.language || "en")) : 0;
     // A hold is quiet time after the voice, so a line can land before the next one starts.
     const hold = spoken ? Math.round((s.hold ?? spec.hold ?? look.hold) * 1000) : 0;
-    const dur = spoken ? LEAD_MS + audioMs + TAIL_MS + hold : Math.round((s.seconds || SILENT_MS / 1000) * 1000);
-    const transition = i === 0 ? "cut" : s.transition || look.transition;
-    lengths.push(dur);
+    // A clip that was given an end, with nothing said, runs for the stretch cut from it.
+    const cut = !spoken && !s.seconds && s.mediaEnd !== undefined ? Math.max(1200, Math.round(((s.mediaEnd - (s.mediaStart || 0)) / (s.speed || 1)) * 1000)) : null;
+    const dur = spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || SILENT_MS / 1000) * 1000);
+    return { voiced, spoken, audioMs, hold, dur, pad: 0, transition: i === 0 ? "cut" : s.transition || look.transition };
+  });
+  pre.forEach((p, i) => {
+    const s = spec.scenes[i];
     // A transition never takes more than 6 tenths of the scene it leaves or the scene it enters.
-    const asked = s.transitionSeconds ? s.transitionSeconds * 1000 : transition === "dissolve" ? DISSOLVE_MS : TRANSITION_MS;
-    const room = Math.round(Math.min(dur, lengths[i - 1] ?? dur) * (s.transitionSeconds || transition === "dissolve" ? 0.6 : 0.4));
+    const asked = s.transitionSeconds ? s.transitionSeconds * 1000 : p.transition === "dissolve" ? DISSOLVE_MS : TRANSITION_MS;
+    const room = Math.round(Math.min(p.dur, pre[i - 1]?.dur ?? p.dur) * (s.transitionSeconds || p.transition === "dissolve" ? 0.6 : 0.4));
+    p.transitionMs = p.transition === "cut" ? 0 : Math.min(asked, room);
+  });
+  // On the beat: each scene is held a little longer, so the change to the next one (the
+  // middle of its transition) lands on the next beat of the music.
+  let onBeat = 0;
+  if (beat) {
+    let clock = 0;
+    for (let i = 0; i < pre.length - 1; i++) {
+      const change = clock + pre[i].dur + pre[i + 1].transitionMs / 2;
+      if (change < beat.until) {
+        const next = beat.first + Math.max(0, Math.ceil((change - beat.first - 40) / beat.every)) * beat.every;
+        pre[i].pad = Math.max(0, Math.round(next - change));
+        pre[i].dur += pre[i].pad;
+        onBeat++;
+      }
+      clock += pre[i].dur;
+    }
+  }
+  let at = 0;
+  const scenes = spec.scenes.map((s, i) => {
+    const { voiced, spoken, audioMs, hold, dur, transition, transitionMs, pad } = pre[i];
     const scene = {
-      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, own: !!s.voice, voiceAt: spoken ? at + LEAD_MS : null,
-      say: s.say || "", text: s.text || "", textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
-      motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs: transition === "cut" ? 0 : Math.min(asked, room),
+      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, beatPad: pad, own: !!s.voice, speaker: s.speaker || null, voiceAt: spoken ? at + LEAD_MS : null,
+      say: s.say || "", text: s.text || "", textStress: s.textStress || [], endCard: !!s.endCard, textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
+      motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs,
       camera: s.camera && s.media ? { from: cameraPoint(s.camera.from), to: cameraPoint(s.camera.to) } : null,
-      words: voiced ? voiced.words.map((w) => ({ text: w.text, at: at + LEAD_MS + w.ms, ...(w.br ? { br: true } : {}) })) : [],
+      speed: s.speed || 1, clipSound: s.clipSound ? (s.clipSound === true ? (spoken ? 0.25 : 1) : s.clipSound) : 0,
+      words: voiced ? voiced.words.map((w, k) => ({ text: w.text, at: at + LEAD_MS + w.ms, ...(w.br ? { br: true } : {}), ...(s.sayStress?.includes(k) ? { stress: true } : {}) })) : [],
       audio: voiced?.file || null,
     };
     at += dur;
     return scene;
   });
-  return { scenes, total: at };
+  return { scenes, total: at, onBeat };
 }
 
 // Captions: the fewest groups of words that fit the style, never crossing a
@@ -340,15 +470,17 @@ export const toSrt = (captions) => captions.map((c, i) => `${i + 1}\n${stamp(c.s
 export function shortfalls(spec, timeline, media) {
   const ask = [], note = [];
   const size = frameOf(spec);
-  const bare = timeline.scenes.filter((s) => !media[s.id]);
-  const n = timeline.scenes.length;
+  const bare = timeline.scenes.filter((s) => !media[s.id] && !s.endCard);
+  const n = timeline.scenes.filter((s) => !s.endCard).length;
   if (bare.length === n) ask.push(`No pictures or videos yet: all ${n} scenes will be words on a coloured background. Ask for ${Math.min(n, Math.max(3, Math.ceil(n * 0.6)))} or more photos or clips that show the subject.`);
   else if (bare.length > n * 0.4) ask.push(`${bare.length} of ${n} scenes have no picture or video (${bare.map((s) => s.id).join(", ")}). Ask for ${bare.length} more, or accept word cards for those scenes.`);
   for (const s of timeline.scenes) {
     const m = media[s.id];
     if (!m) continue;
     if (m.kind === "image" && s.dur > (s.camera ? STILL_MAX_MS * 2 : STILL_MAX_MS)) ask.push(`Scene "${s.id}" holds one still picture for ${(s.dur / 1000).toFixed(1)} seconds. Ask for a second picture or a video clip for it, or shorten what is said.`);
-    if (m.kind === "video" && m.seconds && m.seconds * 1000 < s.dur - 400) ask.push(`Scene "${s.id}" runs ${(s.dur / 1000).toFixed(1)} seconds but its clip is ${m.seconds.toFixed(1)} seconds: the last frame will freeze. Ask for a longer clip or shorten what is said.`);
+    // What a clip can fill: from where it starts to where it is cut, at the speed asked.
+    const fills = m.kind === "video" && m.seconds ? (Math.min(m.end ?? m.seconds, m.seconds) - (m.start || 0)) / (s.speed || 1) : 0;
+    if (m.kind === "video" && m.seconds && fills * 1000 < s.dur - 400) ask.push(`Scene "${s.id}" runs ${(s.dur / 1000).toFixed(1)} seconds but its clip fills ${Math.max(0, fills).toFixed(1)} seconds: the last frame will freeze. Ask for a longer clip, slow it down, or shorten what is said.`);
     const need = s.fit === "contain" ? size.W : Math.max(size.W, size.H * (m.width / m.height));
     if (m.width && Math.min(m.width, m.height) < 0.5 * Math.min(size.W, size.H)) ask.push(`Scene "${s.id}": the ${m.kind} is only ${m.width} x ${m.height} and will look soft at ${size.name}. Ask for a larger one.`);
     else if (m.width && m.width < need * 0.6) note.push(`Scene "${s.id}": the ${m.kind} (${m.width} x ${m.height}) is enlarged to fill the frame; "fit": "contain" would keep it sharp.`);
@@ -356,6 +488,17 @@ export function shortfalls(spec, timeline, media) {
   // Sanskrit read by a Hindi voice is mispronounced; only a recording gets it right.
   const read = (spec.scenes || []).filter((s) => s.say && !s.voice && (spec.language === "sa"));
   if (read.length) ask.push(`${read.length} Sanskrit scene${read.length === 1 ? " is" : "s are"} read by the Hindi voice (${read.map((s) => s.id).join(", ")}): there is no free Sanskrit voice, and it will mispronounce a shloka. Ask for the person's own recording of each ("voice").`);
+  // The script itself: the opening, the words on screen, the pace. Notes for the writer, to fix before asking anyone.
+  const slow = spec.look === "cinematic", real = (spec.scenes || []).filter((s) => !s.endCard), first = real[0], last = real.at(-1);
+  if (first?.say) {
+    const opening = words(String(first.say).split(/(?<=[.!?।])\s/)[0]).length;
+    if (opening > 12) note.push(`Script: the opening line is ${opening} words. A hook has about two seconds: say the point in 10 words or fewer, and explain after.`);
+    if (/^(hi|hello|hey|welcome|in this (video|reel)|today (we|i)|namaste|नमस्ते|नमस्कार|आज हम|दोस्तों)(?=[\s,.!]|$)/i.test(String(first.say).trim())) note.push("Script: the reel opens with a greeting or an announcement. Open with the point itself; a viewer decides in two seconds.");
+  }
+  if (first && !first.text && real.length > 1 && !slow) note.push("Script: the first scene shows no words. Many people watch with the sound off: give it a short on-screen hook.");
+  for (const s of real) if (s.text && words(s.text).length > 9 && !slow) note.push(`Script: scene "${s.id}" shows ${words(s.text).length} words on screen; 7 or fewer read at a glance.`);
+  if (!slow) for (const s of timeline.scenes) if (s.audioMs && s.dur > 8000) note.push(`Script: scene "${s.id}" stays on one idea for ${(s.dur / 1000).toFixed(0)} seconds; split it in two.`);
+  if (last && real.length > 2 && !last.text && !spec.endCard) note.push("Script: the reel ends with no words on screen. End on one thing to do or remember, or add an end card.");
   const secs = timeline.total / 1000;
   if (secs < 7) ask.push(`The reel is only ${secs.toFixed(0)} seconds. Ask what else it should say, or add scenes.`);
   if (size.shape !== "9:16") { /* the Shorts and Reels length limits are for vertical video */ }
