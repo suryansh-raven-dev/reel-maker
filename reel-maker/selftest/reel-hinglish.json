@@ -1,0 +1,8 @@
+{
+  "language": "hinglish",
+  "fps": 24,
+  "scenes": [
+    { "id": "one", "text": "Subah ki aadat", "say": "Subah uthte hi ek glass paani piyo, phir thodi der walk karo.", "media": "media/tall.jpg" },
+    { "id": "two", "say": "Kal se start karo, aur difference dekho.", "media": "media/wide.jpg", "transition": "fade" }
+  ]
+}

@@ -50,6 +50,13 @@ jobs:
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/reel.json --work work-en --out en.mp4
       - name: Hindi reel, HD, 24 fps, HDR
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/reel-hi.json --size hd --fps 24 --work work-hi --out hi.mp4
+      - name: Tamil and Hinglish reels
+        shell: pwsh
+        run: |
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-ta.json --work work-ta --out ta.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the Tamil reel failed" }
+          node reel-maker/scripts/make.mjs reel-maker/selftest/reel-hinglish.json --work work-hg --out hinglish.mp4
+          if ($LASTEXITCODE -ne 0) { throw "the Hinglish reel failed" }
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes
