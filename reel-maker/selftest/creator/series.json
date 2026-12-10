@@ -1,0 +1,9 @@
+{
+  "template": "tip.json",
+  "out": "series-out",
+  "values": { "picture": "../media/tall.jpg" },
+  "items": [
+    { "name": "tip-01", "values": { "title": "Water first", "line": "Drink a glass of *water* before anything else." } },
+    { "name": "tip-02", "values": { "title": "Get daylight", "line": "Step outside for two minutes of *daylight*.", "picture": "../media/wide.jpg" } }
+  ]
+}

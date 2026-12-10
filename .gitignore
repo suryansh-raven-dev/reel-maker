@@ -2,3 +2,5 @@ reel-maker/selftest/media/
 node_modules/
 *.work/
 .DS_Store
+reel-maker/selftest/creator/series-out/
+*.series.json

@@ -34,6 +34,9 @@ async function bitmap(url) {
   return createImageBitmap(await r.blob());
 }
 for (const s of T.scenes) if (s.media?.kind === "image") stills.set(s.id, await bitmap("/media/" + s.media.file));
+// The channel's own marks: a logo and a handle, in a corner of every frame and large on the end card.
+const BRAND = T.brand || {};
+const logo = BRAND.logo ? await bitmap("/media/" + BRAND.logo) : null;
 async function picture(s, t) {
   if (!s.media) return null;
   if (s.media.kind === "image") return stills.get(s.id);
@@ -109,7 +112,7 @@ function drawText(g, s, t) {
   g.textBaseline = "middle"; g.textAlign = "left";
   g.shadowColor = "rgba(0, 0, 0, 0.55)"; g.shadowBlur = U * 0.03; g.shadowOffsetY = U * 0.004;
   const total = s.text.replace(/\s+/g, "").length;
-  let typed = 0;
+  let typed = 0, nth = 0;
   rows.forEach((row, r) => {
     let x = (W - row.width) / 2;
     const y = cy + r * lineH;
@@ -127,7 +130,8 @@ function drawText(g, s, t) {
       }
       g.globalAlpha = clamp(alpha);
       g.translate(x + w.w / 2, y + dy); g.scale(scale, scale);
-      g.fillStyle = theme.text;
+      // A stressed word takes the accent colour.
+      g.fillStyle = s.textStress?.includes(nth++) ? theme.accent : theme.text;
       if (shown) g.fillText(shown, -w.w / 2, 0);
       g.restore();
       x += w.w + row.space;
@@ -140,11 +144,22 @@ function drawText(g, s, t) {
     const rw = U * 0.14 * rule, ry = cy + (rows.length - 1) * lineH + lineH * 0.78;
     g.beginPath(); g.roundRect(W / 2 - rw / 2, ry, rw, Math.max(4, U * 0.008), U * 0.004); g.fill();
   }
+  if (s.endCard) {
+    // The end card: the logo above the words, the handle under them.
+    const show = easeOut((t - 250) / 500) * out;
+    g.shadowColor = "rgba(0, 0, 0, 0.45)"; g.shadowBlur = U * 0.02; g.globalAlpha = clamp(show);
+    if (logo) { const h = U * 0.2, w = (logo.width / logo.height) * h; g.drawImage(logo, W / 2 - w / 2, cy - lineH / 2 - U * 0.06 - h, w, h); }
+    if (BRAND.handle) {
+      g.font = "700 " + Math.round(U * 0.05) + "px " + FONT; g.textAlign = "center"; g.fillStyle = theme.accent;
+      g.fillText(BRAND.handle, W / 2, cy + (rows.length - 1) * lineH + lineH * 0.78 + U * 0.075);
+    }
+  }
   g.restore();
 }
 
 // One scene, whole, at t milliseconds into it, on g.
-async function drawScene(g, s, t) {
+// bare: the picture alone, with no words and no shade for words (the cover draws its own).
+async function drawScene(g, s, t, bare) {
   const p = t / s.dur;
   g.save();
   g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
@@ -167,10 +182,11 @@ async function drawScene(g, s, t) {
     else put(Math.max(W / img.width, H / img.height), 1);
     // Shade behind the words, so they read on any picture.
     const shade = (y0, y1, a) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "rgba(0, 0, 0, " + a + ")"); gr.addColorStop(1, "rgba(0, 0, 0, 0)"); g.fillStyle = gr; g.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0)); };
-    if (s.text && s.textPosition === "top") shade(0, H * 0.48, 0.62);
-    if (s.text && s.textPosition === "middle") { g.fillStyle = "rgba(0, 0, 0, 0.34)"; g.fillRect(0, 0, W, H); }
-    if (s.text && s.textPosition === "bottom") shade(H, H * 0.5, 0.66);
-    if (T.captions.style !== "none" && s.say) T.captions.position === "top" ? shade(0, H * 0.4, 0.4) : T.captions.position === "bottom" ? shade(H, H * 0.52, 0.5) : null;
+    if (bare) { /* the cover shades for its own title */ }
+    else if (s.text && s.textPosition === "top") shade(0, H * 0.48, 0.62);
+    else if (s.text && s.textPosition === "middle") { g.fillStyle = "rgba(0, 0, 0, 0.34)"; g.fillRect(0, 0, W, H); }
+    else if (s.text && s.textPosition === "bottom") shade(H, H * 0.5, 0.66);
+    if (!bare && T.captions.style !== "none" && s.say) T.captions.position === "top" ? shade(0, H * 0.4, 0.4) : T.captions.position === "bottom" ? shade(H, H * 0.52, 0.5) : null;
   } else {
     // No picture: the theme's own colours, with slow lights so it is never still.
     const gr = g.createLinearGradient(0, 0, W * 0.4, H);
@@ -184,7 +200,7 @@ async function drawScene(g, s, t) {
       g.fillStyle = glow; g.fillRect(0, 0, W, H);
     }
   }
-  drawText(g, s, t);
+  if (!bare) drawText(g, s, t);
   g.restore();
 }
 
@@ -229,14 +245,17 @@ function drawCaption(c, at) {
         const stroke = ["karaoke", "pop", "box", "outline", "typewriter"].includes(style);
         if (stroke && !(style === "box" && on)) { ctx.strokeStyle = "rgba(0, 0, 0, 0.92)"; ctx.lineWidth = size * 0.17; ctx.strokeText(w.word, x, y); }
         else if (style === "minimal") { ctx.shadowColor = "rgba(0, 0, 0, 0.85)"; ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.05; }
-        ctx.fillStyle = style === "karaoke" ? (on ? theme.accent : "#ffffff")
-          : style === "pop" ? "#ffffff"
-          : style === "box" ? (on ? onAccent : "#ffffff")
-          : style === "bar" ? (said ? "#ffffff" : "rgba(255, 255, 255, 0.5)")
+        // A stressed word ("*word*" in what is said) takes the accent colour in every style.
+        const stressed = !!c.words[i]?.stress;
+        ctx.fillStyle = style === "karaoke" ? (on || stressed ? theme.accent : "#ffffff")
+          : style === "pop" ? (stressed ? theme.accent : "#ffffff")
+          : style === "box" ? (on ? onAccent : stressed ? theme.accent : "#ffffff")
+          : style === "bar" ? (stressed ? theme.accent : said ? "#ffffff" : "rgba(255, 255, 255, 0.5)")
           : style === "marker" ? onAccent
-          : "#ffffff";
+          : stressed ? theme.accent : "#ffffff";
         if (style === "marker" && !said) ctx.globalAlpha *= 0.62;
         ctx.fillText(w.word, x, y);
+        if (style === "marker" && stressed) ctx.fillRect(x, y + size * 0.44, w.w, Math.max(3, size * 0.08));
         ctx.restore();
       }
       x += w.w + row.space; i++;
@@ -256,6 +275,72 @@ function place(layer, { x = 0, y = 0, scale = 1, alpha = 1, blur = 0 }) {
   ctx.drawImage(layer, -W / 2, -H / 2);
   ctx.restore();
 }
+
+// The channel's mark in a corner: the logo, the handle, or both. A tall frame keeps it
+// clear of the apps' own buttons. Returns the box it took.
+let markOff = false; // only the proof below switches the mark off
+function drawMark() {
+  const m = BRAND.watermark;
+  if (!m || markOff || (!logo && !BRAND.handle)) return null;
+  const tall = H > W * 1.5, pad = U * 0.05, h = U * 0.075, size = Math.round(U * 0.036);
+  ctx.save();
+  ctx.font = "700 " + size + "px " + FONT;
+  const lw = logo ? (logo.width / logo.height) * h : 0, tw = BRAND.handle ? ctx.measureText(BRAND.handle).width : 0, gap = logo && BRAND.handle ? size * 0.45 : 0;
+  const w = lw + gap + tw;
+  const x = m.position.endsWith("right") ? W - pad - w : pad, y = m.position.startsWith("bottom") ? (tall ? H * 0.88 : H - pad) - h : tall ? H * 0.09 : pad;
+  ctx.globalAlpha = m.opacity;
+  if (logo) ctx.drawImage(logo, x, y, lw, h);
+  if (BRAND.handle) {
+    ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.shadowColor = "rgba(0, 0, 0, 0.65)"; ctx.shadowBlur = size * 0.45; ctx.shadowOffsetY = size * 0.05;
+    ctx.fillStyle = "#ffffff"; ctx.fillText(BRAND.handle, x + lw + gap, y + h / 2);
+  }
+  ctx.restore();
+  return { x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w), h: Math.ceil(h) };
+}
+// How much the mark changes its own corner: what the check reads to know it is on the picture.
+window.markProof = async (i) => {
+  await window.render(i);
+  const box = drawMark();
+  if (!box) return null;
+  const read = () => ctx.getImageData(box.x, box.y, box.w, box.h).data;
+  const withMark = read();
+  markOff = true; await window.render(i); markOff = false;
+  const without = read();
+  let diff = 0;
+  for (let n = 0; n < without.length; n += 4) diff += Math.abs(without[n] - withMark[n]) + Math.abs(without[n + 1] - withMark[n + 1]) + Math.abs(without[n + 2] - withMark[n + 2]);
+  return { changed: diff / (without.length * 0.75) / 255, share: (box.w * box.h) / (W * H) };
+};
+
+// The cover: one picture from the reel with a large title over it, made to be read small.
+window.cover = async () => {
+  const c = T.cover, s = T.scenes.find((x) => x.id === c.scene) || T.scenes.find((x) => x.media && !x.endCard) || T.scenes[0];
+  const t = Math.min(Math.max(0, s.dur - 1), c.at !== undefined ? c.at * 1000 : s.dur * 0.5);
+  await drawScene(gA, s, t, true);
+  ctx.drawImage(layerA, 0, 0);
+  lookUnderWords(s.start + t);
+  const where = c.textPosition || "middle";
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.38)"; ctx.fillRect(0, 0, W, H);
+  let size = Math.round(U * 0.135);
+  const heavy = weightOf(c.text, 800), maxW = W * 0.86;
+  ctx.font = heavy + " " + size + "px " + FONT;
+  let rows = wrap(ctx, c.text, maxW);
+  while ((rows.length > 4 || rows.some((r) => r.width > maxW)) && size > U * 0.06) { size -= 4; ctx.font = heavy + " " + size + "px " + FONT; rows = wrap(ctx, c.text, maxW); }
+  const lineH = size * 1.16, cy = H * POS[where] - ((rows.length - 1) * lineH) / 2;
+  ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.7)"; ctx.shadowBlur = U * 0.035; ctx.shadowOffsetY = U * 0.006;
+  let nth = 0;
+  rows.forEach((row, r) => {
+    let x = (W - row.width) / 2;
+    for (const w of row.words) { ctx.fillStyle = c.stress?.includes(nth++) ? theme.accent : "#ffffff"; ctx.fillText(w.word, x, cy + r * lineH); x += w.w + row.space; }
+  });
+  ctx.shadowColor = "transparent"; ctx.fillStyle = theme.accent;
+  const rw = U * 0.2;
+  ctx.beginPath(); ctx.roundRect(W / 2 - rw / 2, cy + (rows.length - 1) * lineH + lineH * 0.74, rw, Math.max(5, U * 0.011), U * 0.006); ctx.fill();
+  ctx.restore();
+  drawMark();
+  return canvas.toDataURL("image/jpeg", 0.95);
+};
 
 // The look. Each part is drawn only when the reel asks for it, and always the same way
 // for the same frame, so a reel made twice is the same reel.
@@ -390,6 +475,7 @@ window.render = async (i) => {
     ctx.fillStyle = "rgba(255, 255, 255, 0.22)"; ctx.fillRect(0, H - U * 0.008, W, U * 0.008);
     ctx.fillStyle = theme.accent; ctx.fillRect(0, H - U * 0.008, W * clamp(at / T.total), U * 0.008);
   }
+  if (!s.endCard) drawMark();
   // The reel opens from black and closes to black.
   const edge = Math.min(clamp(at / 300), clamp((T.total - at) / 350));
   if (edge < 1) { ctx.fillStyle = "rgba(0, 0, 0, " + (1 - edge).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H); }

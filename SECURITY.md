@@ -24,4 +24,10 @@ What Reel Maker does, and its safeguards:
   device. Otherwise, and for Hindi, the narration text (only the text) is sent to
   Microsoft's read-aloud service through the open-source `edge-tts` package. There is no
   account and no key. Set `"offline": true` on a Mac to keep everything on the device.
+- **Setup installs only what is missing.** `setup.sh` and `setup.ps1` install Node.js,
+  ffmpeg, uv and (on Linux) a browser and typefaces through your system's own package
+  tool (Homebrew, apt, winget). Each command is shown before it runs, nothing already
+  installed is touched, and nothing is downloaded from anywhere else.
+- **A series stays in its folder.** `series.mjs` writes each filled reel file beside its
+  template, makes the reel, and removes that file again.
 - **No uploads.** Nothing is posted to YouTube or Instagram; you upload the file yourself.

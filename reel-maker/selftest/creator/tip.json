@@ -1,0 +1,9 @@
+{
+  "title": "{{title}}",
+  "language": "en",
+  "cover": { "text": "{{title}}" },
+  "scenes": [
+    { "id": "tip", "text": "{{title}}", "say": "{{line}}", "media": "{{picture}}" }
+  ],
+  "post": { "title": "{{title}}", "caption": "{{line}}", "hashtags": ["habits"] }
+}

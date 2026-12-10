@@ -64,5 +64,27 @@
     "library": "Openverse",
     "shareAlike": false,
     "creditNeeded": false
+  },
+  "krishna-arjuna.jpg": {
+    "title": "Krishna Arjuna Gita",
+    "author": "Unknown author",
+    "licence": "pdm",
+    "licenceName": "Public domain",
+    "licenceUrl": "",
+    "page": "https://commons.wikimedia.org/wiki/File:Krishna_Arjuna_Gita.jpg",
+    "library": "Wikimedia Commons",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "lotus.jpg": {
+    "title": "Lotus flower (978659)",
+    "author": "Hong Zhang (jennyzhh2008)",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Lotus_flower_(978659).jpg",
+    "library": "Wikimedia Commons",
+    "shareAlike": false,
+    "creditNeeded": false
   }
 }

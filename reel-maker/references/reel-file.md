@@ -43,12 +43,19 @@ One JSON file describes a reel. Paths are relative to the file.
 | `captions.uppercase` | capitals, Latin script only |
 | `theme` | `background` (one colour or two for a gradient), `text`, `accent`, `font`; hex colours |
 | `art` | for pictures made from prompts: `style` (one line every picture shares), `subjects` (a name and fixed description for each returning person or thing), `avoid`. `make.mjs --prompts` writes the prompts sheet |
+| `brand` | a brand file to use (`"brand": "../brand.json"`), or `false` for none. `brand.json` beside the reel file is used by itself |
+| `logo`, `handle` | the channel's logo (a picture, best with a clear background) and its name as shown (`"@yourchannel"`). Usually in the brand file |
+| `watermark` | where the logo and handle sit on every frame: `{ "position": "top-left" (or `top-right`, `bottom-left`, `bottom-right`), "opacity": 0.9 }`, or `false` |
+| `endCard` | a closing scene added by itself: `{ "text": "Follow for more", "seconds": 3 }`, or `false` |
+| `cover` | a designed cover: `{ "text": "3 habits for\ncalmer mornings", "scene": a scene's id, "at": seconds into it, "textPosition" }` |
+| `shapes` | several shapes in one go: `["9:16", "1:1"]`, one file per shape |
+| `speakers` | named voices: `{ "guide": "en-US-GuyNeural", "friend": { "voice": "en-US-AriaNeural", "rate": 1.05 } }` |
 | `hold` | quiet seconds after every spoken line, 0 to 8 (default 0; 0.5 in the cinematic look) |
 | `sounds` | a list of sounds at their moments: `{ "sound": "bell" or "drone", or "file": "sounds/flute.mp3", "at": a scene id or seconds, "offset", "volume" (0.6), "seconds" }` |
 | `look` | `plain` (default) or `cinematic`: glow, darkened edges, grain, a warm grade, floating dust, serif type, dissolves |
 | `effects` | tunes the look, or adds parts of it to a plain reel: `glow`, `vignette`, `grain` (0 to 1), `grade` (`none`, `warm`, `gold`, `cool`), `particles` (`none`, `dust`, `petals`) |
 | `type` | `sans` (default) or `serif` (the cinematic look's default): Judson for Latin, Tiro Devanagari Sanskrit for Devanagari |
-| `music` | `file` (the user's own audio) and `volume` 0 to 1 (default 0.22); it dips under the voice and fades out |
+| `music` | `file` (the user's own audio) and `volume` 0 to 1 (default 0.22); it dips under the voice and fades out. `"beat": true` holds each scene a moment so the next arrives on the music's beat |
 | `progress` | `true` draws a thin progress line at the bottom |
 | `post` | `title`, `caption`, `hashtags`: written to `<name>-post.txt` |
 
@@ -65,7 +72,10 @@ One JSON file describes a reel. Paths are relative to the file.
 | `seconds` | length of a scene with no `say` (default 2.6) |
 | `media` | a picture (jpg, png, webp, heic...) or a video (mp4, mov, webm...). Left out: words on a moving coloured background. |
 | `art` | what this scene's picture shows, for the prompts sheet: subject and composition only, `{name}` for a subject. Needs `media` (the name the picture will be saved under; it may not exist yet) |
-| `mediaStart` | seconds into a video to start from |
+| `mediaStart`, `mediaEnd` | seconds into a video to start from, and to cut it at |
+| `speed` | a video's speed, from 0.25 (slow motion) to 4; 1 is as filmed |
+| `clipSound` | `true` keeps a video's own sound, a number above 0 and at most 1 sets its volume |
+| `speaker` | which of `speakers` says this scene |
 | `fit` | `cover` (fills the frame, default) or `contain` (whole picture over a blurred copy; use for wide pictures) |
 | `motion` | `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`, `pan-down`, `drift`, `none`; varies by itself when left out |
 | `transition` | how this scene arrives: `cut`, `fade` (default), `slide-left`, `slide-right`, `slide-up`, `slide-down`, `zoom`, `blur`, `wipe`, `iris`, `flash`, `dissolve` (the cinematic look's default) |
@@ -87,3 +97,15 @@ One JSON file describes a reel. Paths are relative to the file.
 - Telugu, Tamil, Malayalam: the language's own letters throughout. Default voices are
   Shruti (Telugu), Pallavi (Tamil) and Sobhana (Malayalam); `make.mjs --voices` lists the
   male ones.
+
+## Stress and series
+
+- `*word*` or `*several words*` in `say`, `text` or `cover.text` shows those words in the
+  accent colour. The stars are removed before anything is spoken or drawn.
+- A brand file (`brand.json`) may hold: `theme`, `captions`, `look`, `effects`, `type`,
+  `voice`, `rate`, `language`, `music`, `hold`, `speakers`, `logo`, `handle`, `watermark`,
+  `endCard`, `size`, `shape`, `shapes`, `fps`, `progress`, `pronounce`, `respell`,
+  `offline`. File names inside it are beside the brand file.
+- A series file: `{ "template": "tip.json", "out": "series", "values": { defaults },
+  "items": [ { "name": "tip-01", "values": { ... }, "set": { whole fields } } ] }`.
+  `{{key}}` in the template takes the item's value; `{{name}}` is the item's name.
