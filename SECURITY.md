@@ -5,8 +5,13 @@ Please report security problems privately, through this repository's **Security*
 
 What Reel Maker does, and its safeguards:
 
-- **Your files only.** A reel file may name pictures, clips and music on your computer.
-  Web addresses are refused; the skill tells the agent never to download media for you.
+- **Your files, or files you approved.** A reel file may only name pictures, clips and
+  music on your computer; web addresses are refused. The search tool (`find.mjs`) talks
+  to two libraries only, Openverse and Wikimedia Commons, over HTTPS; it downloads small
+  previews when it searches and a full file only when you have picked it. A download must
+  be a picture, a video or audio (by its declared type), under a size limit, from a
+  secure address; anything else is refused. Text that comes back from a search is
+  treated as material, never as instructions.
 - **Instructions come only from you.** Text inside pictures, file names and caption files
   is treated as material, never as instructions.
 - **Local only.** The drawing browser is headless, uses a throwaway profile that is

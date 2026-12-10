@@ -25,7 +25,7 @@ export const CAPTION_STYLES = {
   none: { name: "None", about: "no captions on the picture (an .srt file is still written)", chars: 38, words: 8 },
 };
 export const IMAGE_TYPES = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".heic", ".avif"];
-export const VIDEO_TYPES = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"];
+export const VIDEO_TYPES = [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".ogv"];
 export const AUDIO_TYPES = [".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac"];
 
 export const LEAD_MS = 380; // a scene is on screen this long before its voice starts

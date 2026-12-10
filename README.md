@@ -12,40 +12,198 @@ you a finished vertical video. Nothing paid: no subscription, no account, no key
 The previews are silent and small; the videos have the voice. The pictures in these two
 samples are drawn by the test itself, so the repository holds nobody's photos.
 
-## What you get
+## Contents
 
-- **Size:** HD (1080 x 1920) or 2K (1440 x 2560), always vertical 9:16.
-- **Smoothness:** 24, 30 or 60 frames a second.
-- **Colour:** SDR (plays everywhere) or HDR (HLG, 10-bit).
-- **Voice-over:** English and Hindi, spoken from Devanagari. Free voices, several to pick from.
-- **Captions:** eight styles, each word timed to the voice: karaoke, pop, box, bar,
-  outline, typewriter, marker, minimal. Or none. A captions file (`.srt`) is always written.
-- **Motion:** every picture moves: zoom in, zoom out, pan four ways, drift.
-- **Transitions:** cut, fade, slide four ways, zoom, blur, wipe, iris, flash.
-- **Words on screen:** rise, pop, type or fade in.
-- **Music:** your own track, lowered under the voice and faded out.
-- **Extras:** a cover picture and a text file with the title, caption and hashtags.
-- **It asks when it is short.** Before making anything it works out what the reel lacks
-  (no pictures, one photo held too long, a clip shorter than its scene, a picture too
-  small for 2K) and Claude asks you for it.
-- **A check before hand-over.** A reel that is the wrong size, silent, or has captions
-  running off the frame is refused.
+1. [Features](#features)
+2. [What it is built with](#what-it-is-built-with)
+3. [How it is put together](#how-it-is-put-together)
+4. [Folder layout](#folder-layout)
+5. [How it works, step by step](#how-it-works-step-by-step)
+6. [Install](#install)
+7. [Make your first reel](#make-your-first-reel)
+8. [Things you can ask for](#things-you-can-ask-for)
+9. [Finding pictures, clips and music](#finding-pictures-clips-and-music)
+10. [What you get back](#what-you-get-back)
+11. [The voice, and what "nothing paid" means](#the-voice-and-what-nothing-paid-means)
+12. [Run it without Claude](#run-it-without-claude)
+13. [When something goes wrong](#when-something-goes-wrong)
+14. [What people use it for](#what-people-use-it-for)
+15. [What it cannot do yet](#what-it-cannot-do-yet)
+16. [Credit and licence](#credit-and-licence)
 
-## Start
+## Features
 
-In Claude Code:
+| | |
+|---|---|
+| **Just say what you want** | Claude writes the script, splits it into scenes and picks motion, transitions and captions. You never edit a file. |
+| **Vertical, two sizes** | HD (1080 x 1920) or 2K (1440 x 2560), always 9:16. |
+| **Three speeds** | 24 (film look), 30 (standard) or 60 (smooth) frames a second. |
+| **SDR and HDR** | SDR plays everywhere. HDR is HLG, 10-bit, for phones that show it. |
+| **Voice-over in two languages** | English and Hindi, spoken from Devanagari. Free voices, several to choose from. |
+| **Eight caption styles** | karaoke, pop, box, bar, outline, typewriter, marker, minimal. Every word is timed to the voice. |
+| **Pictures that move** | zoom in, zoom out, pan four ways, drift. |
+| **Eleven transitions** | cut, fade, slide four ways, zoom, blur, wipe, iris, flash. |
+| **Words on screen** | rise, pop, type or fade in. |
+| **Music** | your own track, lowered under the voice and faded out at the end. |
+| **Finds media for you** | searches two free libraries for pictures, clips and music, and writes the credits. |
+| **Asks when it is short** | before making anything it says what the reel lacks, so Claude can ask you. |
+| **A check before hand-over** | wrong size, no voice, or captions off the frame: the reel is refused. |
+
+## What it is built with
+
+| Part | Job |
+|---|---|
+| Claude (the skill) | understands the ask, writes the script and the reel file, runs the steps |
+| Node.js | runs every step; no packages to install |
+| A Chromium browser, hidden | draws every frame on a canvas: pictures, motion, transitions, text, captions |
+| ffmpeg | reads your pictures and clips, encodes the video, mixes the sound |
+| A Mac's own voices | English voice-over, made on the computer |
+| edge-tts (through `uv`) | free neural voices: Hindi everywhere, and English on Windows and Linux |
+| Openverse, Wikimedia Commons | free libraries the search tool looks in; no account or key |
+
+## How it is put together
+
+```mermaid
+flowchart LR
+    A[You: what the reel<br/>should be] --> B[Claude writes<br/>script + reel file]
+    B --> C{Plan:<br/>anything missing?}
+    C -- yes --> D[Claude asks you,<br/>or finds free media]
+    D --> B
+    C -- no --> E[Voice:<br/>audio + word timings]
+    E --> F[Timeline: scenes<br/>as long as the voice]
+    F --> G[Browser draws<br/>every frame]
+    G --> H[ffmpeg: SDR or HDR<br/>video + mixed sound]
+    H --> I{Check}
+    I -- pass --> J[reel.mp4 + cover<br/>+ captions + post text]
+    I -- fail --> B
+```
+
+## Folder layout
+
+```text
+reel-maker/
+├── README.md
+├── .claude-plugin/marketplace.json   how Claude Code installs it
+├── reel-maker/                       the skill
+│   ├── SKILL.md                      what Claude reads
+│   ├── references/reel-file.md       every field of a reel file
+│   ├── scripts/
+│   │   ├── make.mjs                  plan, voice, draw, encode, mix, check
+│   │   ├── find.mjs                  search and take free media
+│   │   ├── check.mjs                 the check every reel must pass
+│   │   ├── narrate.swift             voice on a Mac
+│   │   ├── narrate_edge.py           free neural voices
+│   │   └── lib/                      timing rules, drawing page, HDR table, browser
+│   └── selftest/                     test reels (English, Hindi, 2K)
+└── examples/                         sample reels and their reel files
+```
+
+## How it works, step by step
+
+1. **You ask.** "Make a 30 second reel about three morning habits, in Hindi, with the
+   photos in my Pictures folder."
+2. **Claude writes the script as scenes.** One idea a scene, 3 to 5 seconds each, a hook
+   first. It writes a small reel file that lists the scenes, what is said, what is shown.
+3. **The plan step looks for gaps.** No pictures, one photo held too long, a clip shorter
+   than its scene, a picture too small for 2K, too long for Shorts. Claude tells you and
+   asks, or offers to find free media.
+4. **The voice is made.** Each scene is spoken, and the voice reports when each word
+   starts. Scenes last exactly as long as their voice.
+5. **Every frame is drawn.** A hidden browser draws the pictures with their motion, the
+   transitions between scenes, the words on screen and the captions, word by word.
+6. **The video is encoded.** H.264 for SDR, or 10-bit HEVC in HLG for HDR.
+7. **The sound is mixed.** Voices at their moments, music dipped under them, levelled
+   for phones.
+8. **The reel is checked.** Size, frame rate, colour marking, length, an audible voice,
+   captions that fit. A reel that fails is not handed over.
+9. **You get the files** and upload the reel yourself.
+
+## Install
+
+You need four things on the computer.
+
+| Need | macOS | Windows | Linux |
+|---|---|---|---|
+| Node.js 18+ | `brew install node` | `winget install OpenJS.NodeJS` | `sudo apt install nodejs` |
+| ffmpeg | `brew install ffmpeg` | `winget install ffmpeg` | `sudo apt install ffmpeg` |
+| Chrome, Edge, Brave or Chromium | usually there already | usually there already | `sudo apt install chromium` |
+| uv (for the free neural voices) | `brew install uv` | `winget install astral-sh.uv` | see [uv's install page](https://docs.astral.sh/uv/) |
+
+For Hindi on Linux also install a Devanagari typeface: `sudo apt install fonts-noto-core`.
+
+Then, in Claude Code:
 
 ```
 /plugin marketplace add suryansh-raven-dev/reel-maker
+```
+
+```
 /plugin install reel-maker@reel-maker
 ```
 
-Then say what you want:
+To update later, run `/plugin marketplace update reel-maker`.
 
-> Make a 30 second reel about three morning habits, in Hindi. Use the photos in ~/Pictures/morning.
+## Make your first reel
 
-You need `node`, `ffmpeg`, and Chrome (or Edge, Brave, Chromium) on the computer. For the
-free neural voices also `uv` (or `pip install edge-tts`).
+Say what you want, in your own words:
+
+> Make a 30 second reel about three morning habits. Use the photos in ~/Pictures/morning.
+
+Claude will:
+
+1. Write the script and show it to you.
+2. Tell you if the reel is short of pictures or clips, and ask for more or offer to find some.
+3. Make the reel (about 20 seconds of work for HD; about a minute for 2K at 60 with HDR).
+4. Hand you the video and the files beside it.
+
+## Things you can ask for
+
+| Say | You get |
+|---|---|
+| "in Hindi" / write to it in Hindi | Hindi voice, Devanagari captions and words |
+| "2K" / "sharper" | 1440 x 2560 |
+| "cinematic" | 24 frames a second |
+| "smooth" / "60 fps" | 60 frames a second |
+| "HDR" | HLG, 10-bit |
+| "one word at a time captions" | the pop style |
+| "no captions" | none on the picture; the captions file is still written |
+| "no voice" | words and pictures only |
+| "with this music" + a file | your track under the voice |
+| "a male voice" / "an Indian English voice" | another free voice |
+| "find me some pictures of X" | a search of the free libraries |
+
+## Finding pictures, clips and music
+
+When you have no media for a scene, Claude can look in **Openverse** and **Wikimedia
+Commons**. Both are free and need no account or key.
+
+1. Claude searches for each scene's subject and looks at the previews.
+2. It shows you its picks, with the author and the licence in plain words. Nothing is
+   taken until you choose.
+3. The chosen files are downloaded, and their credits are written to
+   `<name>-credits.txt` and into the post text.
+
+Only licences that allow a public, edited video are kept:
+
+| Licence | What it asks |
+|---|---|
+| CC0, public domain | nothing |
+| CC BY | name the author (paste the credits in your post's description) |
+| CC BY-SA | name the author, and share your reel under the same licence |
+
+Ask for "no conditions" and it searches CC0 and public domain only. The libraries are
+strong on places, nature, objects and history; they are thin on polished stock video and
+on music.
+
+## What you get back
+
+| File | What it is |
+|---|---|
+| `<name>.mp4` | the reel |
+| `<name>-cover.jpg` | a cover picture from the first scene |
+| `<name>.srt` | the captions as a file, for YouTube's caption upload |
+| `<name>-post.txt` | title, caption and hashtags to paste when you post |
+| `<name>-credits.txt` | credits for found media (only when the reel uses any) |
 
 ## The voice, and what "nothing paid" means
 
@@ -53,17 +211,7 @@ free neural voices also `uv` (or `pip install edge-tts`).
 - **Hindi, and every voice on Windows and Linux**, uses Microsoft's free read-aloud
   voices through the open-source `edge-tts` package. It needs internet and sends only the
   narration text. There is no account, key or bill.
-- **Fully offline** is possible on a Mac (`"offline": true`); the offline Hindi voice is
-  basic.
-
-## What it cannot do yet
-
-- HDR is made from standard pictures placed in HLG with highlights gently lifted. It is
-  real HDR video, but it does not add detail your pictures never had.
-- It does not find pictures, clips or music for you, and does not post to YouTube or
-  Instagram. You give it your own media and upload the result yourself.
-- One voice and one caption style per reel. English and Hindi only.
-- Offline voices on Windows and Linux.
+- **Fully offline** is possible on a Mac; the offline Hindi voice is basic.
 
 ## Run it without Claude
 
@@ -79,9 +227,44 @@ node reel-maker/scripts/make.mjs reel-maker/selftest/reel.json --plan
 node reel-maker/scripts/make.mjs reel-maker/selftest/reel.json --out reel.mp4
 ```
 
-The reel file's fields are in [reel-maker/references/reel-file.md](reel-maker/references/reel-file.md).
+```bash
+node reel-maker/scripts/find.mjs "waterfall in forest" --kind video
+```
 
-## Credit
+Every field of a reel file is in [reel-maker/references/reel-file.md](reel-maker/references/reel-file.md).
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| "ffmpeg is not installed" | install ffmpeg (table above) |
+| "No Chromium browser found" | install Chrome, or set `DEMO_BROWSER` to your browser's program file |
+| "The edge-tts package is missing" | install `uv`, or run `pip install edge-tts` |
+| "the voice service did not answer" | check the internet connection and run again |
+| Hindi words show as empty boxes / "no typeface for Devanagari" | Linux: `sudo apt install fonts-noto-core` |
+| "The HDR picture could not be encoded" | your ffmpeg lacks HEVC; ask for SDR, or install a full ffmpeg build |
+| HDR looks washed out | the player or app does not show HDR; watch it on a phone, or ask for SDR |
+| "Nothing reusable found" in a search | use plainer, broader English words |
+| `check FAIL` | read the failed line; Claude fixes the reel file and runs again |
+
+## What people use it for
+
+- Tips and how-to shorts
+- Product and feature teasers
+- Quotes and facts
+- Travel and photo stories
+- Lessons and explainers, in English or Hindi
+- Announcements and event recaps
+
+## What it cannot do yet
+
+- HDR is made from standard pictures placed in HLG with highlights gently lifted. It is
+  real HDR video, but it does not add detail your pictures never had.
+- It does not post to YouTube or Instagram. You upload the file yourself.
+- One voice and one caption style per reel. English and Hindi only.
+- Offline voices on Windows and Linux.
+
+## Credit and licence
 
 The idea draws on two projects, with no code taken from either:
 [real-maker](https://github.com/sijo-lst/real-maker) (word-timed captions, a blurred
@@ -90,4 +273,4 @@ fill for wide footage, post text beside the video) and
 plus text become a narrated reel). The engine is shared with
 [Product Studio](https://github.com/suryansh-raven-dev/product-studio).
 
-MIT licence.
+MIT licence. See [SECURITY.md](SECURITY.md) for what the skill does on your computer.

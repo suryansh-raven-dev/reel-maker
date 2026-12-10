@@ -237,9 +237,20 @@ mkdirSync(dirname(out), { recursive: true });
 step("mix", "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-i", silent, "-filter_complex", chain.join(";"), "-map", `${inputs.filter((x) => x === "-i").length}:v`, "-map", "[out]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", total, "-movflags", "+faststart", ...(range === "hdr" ? ["-tag:v", "hvc1"] : []), out]);
 
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
+// Borrowed pictures, clips and music carry their credit (find.mjs records it beside each file).
+const borrowed = [];
+for (const file of [...Object.values(media).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
+  const book = join(dirname(file), "credits.json");
+  if (!existsSync(book)) continue;
+  let entry = null;
+  try { entry = JSON.parse(readFileSync(book, "utf8"))[basename(file)]; } catch { /* an unreadable credits file credits nothing */ }
+  if (entry && !borrowed.some((b) => b.page === entry.page)) borrowed.push(entry);
+}
+const creditLines = borrowed.map((c) => `"${c.title}" by ${c.author}, ${c.licenceName.replace(/ \(.*/, "")}. ${c.page}`);
+if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pictures, clips and music in this reel. Paste them in the post's description.", "", ...creditLines, ...(borrowed.some((c) => c.shareAlike) ? ["", "Some of these are share-alike (CC BY-SA): a reel that uses them is shared under the same licence."] : [])].join("\n") + "\n");
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
-if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ")].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, captions: captions.length, asks, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, captionStyle: captionSet.style, captionFit, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, say: s.say, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
-console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);
+console.log(`\nReel: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

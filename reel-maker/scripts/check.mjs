@@ -45,6 +45,7 @@ if (voiced.length) {
     add("captions", reel.captionFit > 0 && reel.captionFit <= 0.9, `widest caption takes ${(reel.captionFit * 100).toFixed(0)}% of the frame's width (90% at most)`);
   }
 }
+if (reel.credits?.files) add("credits", !!reel.credits.written && existsSync(reel.credits.written), `${reel.credits.files} borrowed file${reel.credits.files === 1 ? "" : "s"} credited in a credits file (${reel.credits.needed} require the credit to be shown)`);
 add("scenes", reel.scenes.every((s) => s.dur >= 1200), `no scene is shorter than 1.2 seconds (shortest: ${(Math.min(...reel.scenes.map((s) => s.dur)) / 1000).toFixed(1)})`);
 add("file", statSync(reel.out).size > 20000, `file is ${(statSync(reel.out).size / 1048576).toFixed(1)} MB`);
 
