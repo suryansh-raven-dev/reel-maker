@@ -12,8 +12,26 @@ adds captions, moves your pictures and clips, and hands you a finished video. No
 The previews are silent and small; the videos have the voice. The pictures in these two
 samples are drawn by the test itself, so the repository holds nobody's photos.
 
+## Use it in a chat app (ChatGPT, Claude, Gemini)
+
+No coding tools needed. In a chat that can run code:
+
+1. Paste this repository's link.
+2. Drop your videos and photos (and music, or a voice recording, if you have them).
+3. Say what you want: "Make a 20 second vertical reel from these, with captions."
+
+The assistant follows [CHAT.md](CHAT.md) and edits your clips with one small script,
+[chat/chat_video.py](chat/chat_video.py). If the assistant says it cannot fetch the
+script, download that one file and drop it in the chat too.
+
+Chat mode edits what you give it: shape, trims, transitions, titles, captions, zooms,
+music. It has no generated voice-over, no media search and no HDR; those need the full
+skill below. It runs on a computer and in this repository's tests; inside the three chat
+apps it depends on what each app's sandbox allows, and Gemini's is the most limited.
+
 ## Contents
 
+0. [Use it in a chat app](#use-it-in-a-chat-app-chatgpt-claude-gemini)
 1. [Features](#features)
 2. [What it is built with](#what-it-is-built-with)
 3. [How it is put together](#how-it-is-put-together)
@@ -96,6 +114,8 @@ reel-maker/
 │   │   ├── narrate_edge.py           free neural voices
 │   │   └── lib/                      timing rules, drawing page, HDR table, browser
 │   └── selftest/                     test reels (English, Hindi, 2K)
+├── CHAT.md                           what an assistant in a chat app reads
+├── chat/chat_video.py                the chat engine: one Python file
 └── examples/                         sample reels and their reel files
 ```
 

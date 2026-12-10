@@ -1,5 +1,11 @@
 # Changes
 
+## 1.2.0
+
+- Chat mode: paste the repository link and drop clips in ChatGPT, Claude or Gemini. The
+  assistant follows `CHAT.md` and edits them with `chat/chat_video.py` (Python, Pillow
+  and ffmpeg): shapes, trims, transitions, titles, captions, zooms, music.
+
 ## 1.1.0
 
 - Five shapes: 9:16 (default), 16:9, 1:1, 4:5 and 5:4, each in HD or 2K. Say "square" or
