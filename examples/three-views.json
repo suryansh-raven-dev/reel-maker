@@ -1,0 +1,16 @@
+{
+  "title": "Three Views Worth the Trip",
+  "language": "en",
+  "captions": { "style": "karaoke" },
+  "theme": { "accent": "#ffd23f" },
+  "music": { "file": "media/music.mp3", "volume": 0.3 },
+  "progress": true,
+  "scenes": [
+    { "id": "hook", "text": "3 views worth the trip", "say": "Three views that are worth the whole trip.", "media": "media/lake.jpg", "motion": "zoom-in" },
+    { "id": "dunes", "text": "1. Dunes at dawn", "say": "One. Sand dunes at dawn, before anyone has walked on them.", "media": "media/dunes.jpg", "motion": "pan-right", "transition": "slide-left" },
+    { "id": "aurora", "text": "2. The northern lights", "say": "Two. The northern lights, on a clear winter night.", "media": "media/aurora.jpg", "motion": "pan-left", "transition": "blur" },
+    { "id": "sky", "text": "3. A truly dark sky", "say": "Three. A sky dark enough to show the Milky Way.", "media": "media/night-sky.jpg", "motion": "zoom-out", "transition": "fade" },
+    { "id": "end", "text": "Which one first?", "say": "Which one would you see first?", "media": "media/aurora-shore.jpg", "motion": "drift", "transition": "zoom", "textAnimation": "pop" }
+  ],
+  "post": { "title": "Three views worth the trip", "caption": "Dunes at dawn, the northern lights, and a truly dark sky.", "hashtags": ["travel", "nature", "bucketlist"] }
+}

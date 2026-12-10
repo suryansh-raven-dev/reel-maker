@@ -1,0 +1,17 @@
+{
+  "title": "तीन नज़ारे",
+  "language": "hi",
+  "size": "2k",
+  "fps": 60,
+  "range": "hdr",
+  "captions": { "style": "box", "position": "bottom" },
+  "theme": { "accent": "#ff9f1c" },
+  "music": { "file": "media/music.mp3", "volume": 0.3 },
+  "scenes": [
+    { "id": "hook", "text": "ज़िंदगी में एक बार", "say": "तीन नज़ारे, जो ज़िंदगी में एक बार ज़रूर देखने चाहिए।", "media": "media/lake.jpg", "motion": "zoom-in" },
+    { "id": "dunes", "text": "1. सुबह के रेतीले टीले", "say": "पहला। सुबह-सुबह रेत के टीले, जब उन पर कोई निशान न हो।", "media": "media/dunes.jpg", "motion": "pan-right", "transition": "slide-left" },
+    { "id": "aurora", "text": "2. उत्तरी रोशनी", "say": "दूसरा। सर्दियों की साफ़ रात में उत्तरी रोशनी।", "media": "media/aurora.jpg", "motion": "pan-left", "transition": "iris" },
+    { "id": "sky", "text": "3. तारों भरा आसमान", "say": "तीसरा। इतना अँधेरा आसमान, कि आकाशगंगा दिख जाए।", "media": "media/night-sky.jpg", "motion": "zoom-out", "transition": "fade" },
+    { "id": "end", "text": "पहले कौन सा?", "say": "आप सबसे पहले कौन सा देखेंगे?", "media": "media/aurora-shore.jpg", "motion": "drift", "transition": "slide-up", "textAnimation": "pop" }
+  ]
+}

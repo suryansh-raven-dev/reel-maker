@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.1
+
+- New samples made from real photos and music found by the skill's own search, with
+  voice and music.
+
 ## 1.1.0
 
 - Five shapes: 9:16 (default), 16:9, 1:1, 4:5 and 5:4, each in HD or 2K. Say "square" or
