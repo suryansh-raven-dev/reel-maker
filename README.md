@@ -86,7 +86,7 @@ apps it depends on what each app's sandbox allows, and Gemini's is the most limi
 | ffmpeg | reads your pictures and clips, encodes the video, mixes the sound |
 | A Mac's own voices | English voice-over, made on the computer |
 | edge-tts (through `uv`) | free neural voices: the Indian languages everywhere, and English on Windows and Linux |
-| Openverse, Wikimedia Commons | free libraries the search tool looks in; no account or key |
+| Openverse, Wikimedia Commons, Internet Archive | free libraries the search tool looks in; no account or key |
 
 ## How it is put together
 
@@ -226,7 +226,9 @@ The agent will:
 ## Finding pictures, clips and music
 
 When you have no media for a scene, the agent can look in **Openverse** and **Wikimedia
-Commons**. Both are free and need no account or key.
+Commons**. Both are free and need no account or key. For music it lists composed tracks
+first, mostly from **Jamendo**, and also searches **Free Music Archive** through the
+Internet Archive's copy of it.
 
 1. The agent searches for each scene's subject and looks at the previews.
 2. It shows you its picks, with the author and the licence in plain words. Nothing is

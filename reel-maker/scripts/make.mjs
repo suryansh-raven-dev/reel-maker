@@ -251,7 +251,7 @@ for (const file of [...Object.values(media).map((m) => m.source), ...(spec.music
   try { entry = JSON.parse(readFileSync(book, "utf8"))[basename(file)]; } catch { /* an unreadable credits file credits nothing */ }
   if (entry && !borrowed.some((b) => b.page === entry.page)) borrowed.push(entry);
 }
-const creditLines = borrowed.map((c) => `"${c.title}" by ${c.author}, ${c.licenceName.replace(/ \(.*/, "")}. ${c.page}`);
+const creditLines = borrowed.map((c) => `"${c.title}" by ${c.author}, ${c.licenceName.replace(/ \(.*/, "")}${c.licenceUrl ? ` (${c.licenceUrl})` : ""}. ${c.page}`);
 if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pictures, clips and music in this reel. Paste them in the post's description.", "", ...creditLines, ...(borrowed.some((c) => c.shareAlike) ? ["", "Some of these are share-alike (CC BY-SA): a reel that uses them is shared under the same licence."] : [])].join("\n") + "\n");
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));

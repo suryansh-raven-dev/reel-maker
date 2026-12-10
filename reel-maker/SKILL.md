@@ -92,8 +92,12 @@ Caption styles: `karaoke`, `pop`, `box`, `bar`, `outline`, `typewriter`, `marker
 
 ## Finding media
 
-`find.mjs` searches Openverse and Wikimedia Commons: free, no account, no key. It keeps
-only licences that allow a public, edited video.
+`find.mjs` searches Openverse and Wikimedia Commons: free, no account, no key. For music
+it lists composed tracks first (mostly Jamendo, through Openverse) and also searches
+Free Music Archive through the Internet Archive's copy of it. It keeps only licences
+that allow a public, edited video. A library that needs a sign-in or a key (YouTube
+Audio Library, Pixabay, a paid library) cannot be searched from here: the person
+downloads the track there themself and it is used as their own file.
 
 1. Search, one scene's subject at a time, in plain English words:
    `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs "waterfall in forest" --kind video`

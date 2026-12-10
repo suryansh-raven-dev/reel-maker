@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Finds pictures, video clips and music a reel may reuse, in two free libraries
-// that need no account or key: Openverse and Wikimedia Commons. Only licences
-// that allow reuse in a public, edited video are kept, and every file taken
-// gets its credit written down.
+// Finds pictures, video clips and music a reel may reuse, in free libraries
+// that need no account or key: Openverse (which carries Jamendo and Freesound) and
+// Wikimedia Commons, and for music also the Internet Archive's copy of Free Music
+// Archive. Only licences that allow reuse in a public, edited video are
+// kept, and every file taken gets its credit written down.
 //   node find.mjs "<what to look for>" [--kind image|video|music] [--count 8] [--licence any|free] [--work <dir>]
 //       searches, saves small previews and picks.html, lists the candidates. Takes nothing yet.
 //   node find.mjs --take <search folder> --pick 1,4 --out <media folder>
@@ -16,7 +17,7 @@ import { parseArgs } from "./lib/cdp.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 const die = (m, c = 1) => { console.error(m); process.exit(c); };
-const AGENT = "reel-maker/1.1 (free media search; https://github.com/suryansh-raven-dev/reel-maker)";
+const AGENT = "reel-maker/1.4 (free media search; https://github.com/suryansh-raven-dev/reel-maker)";
 const KINDS = ["image", "video", "music"];
 // Licences that allow a public, edited video. "free" keeps only those with no conditions.
 const OPEN = { any: ["cc0", "pdm", "by", "by-sa"], free: ["cc0", "pdm"] };
@@ -31,11 +32,18 @@ const get = async (url) => {
   return r.json();
 };
 
+const SOURCE = { jamendo: "Jamendo", freesound: "Freesound", wikimedia_audio: "Wikimedia Commons" };
+// A licence address says which licence it is; anything non-commercial or no-derivatives is not one of ours.
+const licenceOf = (url) => { const u = String(url || "").toLowerCase(); return /publicdomain\/zero/.test(u) ? "cc0" : /publicdomain\/mark/.test(u) ? "pdm" : /\/licenses\/by-sa\//.test(u) ? "by-sa" : /\/licenses\/by\//.test(u) ? "by" : null; };
+
 async function openverse(query, kind, licences, count) {
   const path = kind === "music" ? "audio" : "images";
-  const d = await get(`https://api.openverse.org/v1/${path}/?q=${encodeURIComponent(query)}&license=${licences.join(",")}&page_size=${Math.min(20, count * 2)}&mature=false`);
+  const ask = (more) => get(`https://api.openverse.org/v1/${path}/?q=${encodeURIComponent(query)}&license=${licences.join(",")}&page_size=${Math.min(20, count * 2)}&mature=false${more}`);
+  // For music, composed tracks come first; sound effects and field recordings only when there are none.
+  let d = await ask(kind === "music" ? "&category=music" : "");
+  if (kind === "music" && !(d.results || []).length) d = await ask("");
   return (d.results || []).map((r) => ({
-    library: "Openverse", title: plain(r.title) || "Untitled", author: plain(r.creator) || "Unknown author", licence: r.license,
+    library: kind === "music" && SOURCE[r.source] ? `${SOURCE[r.source]} (through Openverse)` : "Openverse", title: plain(r.title) || "Untitled", author: plain(r.creator) || "Unknown author", licence: r.license,
     licenceUrl: r.license_url || "", page: r.foreign_landing_url || r.detail_url, url: r.url, preview: kind === "music" ? null : r.thumbnail,
     width: r.width || null, height: r.height || null, seconds: r.duration ? r.duration / 1000 : null, megabytes: r.filesize ? r.filesize / 1048576 : null,
   }));
@@ -59,6 +67,33 @@ async function commons(query, kind, licences, count) {
     });
   }
   return out;
+}
+
+// Free Music Archive has no open search of its own; the Internet Archive keeps a copy
+// of it that does. One track is offered from each release that matches.
+async function freeMusicArchive(query, licences, count) {
+  const want = [licences.includes("cc0") && "licenseurl:*publicdomain\\/zero*", licences.includes("pdm") && "licenseurl:*publicdomain\\/mark*", licences.includes("by") && "licenseurl:*licenses\\/by\\/*", licences.includes("by-sa") && "licenseurl:*licenses\\/by-sa\\/*"].filter(Boolean).join(" OR ");
+  const words = query.replace(/[^\p{L}\p{N} ]+/gu, " ").trim();
+  if (!words) return [];
+  const q = `collection:freemusicarchive AND mediatype:audio AND (${want}) AND (${words})`;
+  const d = await get(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&rows=${Math.min(6, count)}&sort[]=downloads+desc&output=json`);
+  const out = await Promise.all((d.response?.docs || []).map(async (doc) => {
+    const licence = licenceOf(doc.licenseurl);
+    if (!licence || !licences.includes(licence)) return null;
+    try {
+      const item = await get(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
+      const f = (item.files || []).find((x) => /\.mp3$/i.test(x.name || "") && Number(x.length) >= 20 && Number(x.length) <= 600);
+      if (!f) return null;
+      const creator = Array.isArray(doc.creator) ? doc.creator[0] : doc.creator;
+      return {
+        library: "Free Music Archive (Internet Archive copy)", title: plain(f.title || doc.title) || "Untitled", author: plain(f.artist || creator) || "Unknown author", licence,
+        licenceUrl: String(doc.licenseurl).replace(/^http:/, "https:"), page: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+        url: `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${f.name.split("/").map(encodeURIComponent).join("/")}`, preview: null,
+        width: null, height: null, seconds: Number(f.length) || null, megabytes: f.size ? Number(f.size) / 1048576 : null,
+      };
+    } catch { return null; }
+  }));
+  return out.filter(Boolean);
 }
 
 async function download(url, file, kind) {
@@ -111,10 +146,10 @@ const licences = OPEN[args.licence || "any"];
 if (!licences) die('--licence is "any" (default: also licences that ask for credit) or "free" (no conditions at all)', 2);
 const count = Math.max(1, Math.min(12, Number(args.count || 8)));
 
-const results = await Promise.allSettled([kind === "video" ? Promise.resolve([]) : openverse(query, kind, licences, count), commons(query, kind, licences, count)]);
+const results = await Promise.allSettled([kind === "video" ? Promise.resolve([]) : openverse(query, kind, licences, count), commons(query, kind, licences, count), ...(kind === "music" ? [freeMusicArchive(query, licences, count)] : [])]);
 for (const r of results) if (r.status === "rejected") console.error(`note: one library did not answer (${r.reason.message})`);
 // Take turns between the libraries, drop what is too small or too big to use.
-const lists = results.map((r) => (r.status === "fulfilled" ? r.value : [])).map((list) => list.filter((c) => c.url && (kind === "music" || !c.width || Math.min(c.width, c.height) >= (kind === "video" ? 360 : 700)) && (kind === "music" || !c.width || c.width / c.height <= 2.4) && (!c.megabytes || c.megabytes <= CAP[kind]) && (kind !== "video" || !c.seconds || c.seconds >= 3)));
+const lists = results.map((r) => (r.status === "fulfilled" ? r.value : [])).map((list) => list.filter((c) => c.url && (kind === "music" || !c.width || Math.min(c.width, c.height) >= (kind === "video" ? 360 : 700)) && (kind === "music" || !c.width || c.width / c.height <= 2.4) && (!c.megabytes || c.megabytes <= CAP[kind]) && (kind !== "video" || !c.seconds || c.seconds >= 3) && (kind !== "music" || !c.seconds || c.seconds >= 15)));
 const items = [];
 for (let i = 0; items.length < count && lists.some((l) => l[i]); i++) for (const l of lists) if (l[i] && items.length < count) items.push(l[i]);
 if (!items.length) die(`Nothing reusable found for "${query}" (${kind}). Try plainer or broader words, in English.`, 3);
@@ -130,7 +165,7 @@ await Promise.all(items.map(async (c, i) => {
 }));
 writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: slug(query), items }, null, 2));
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
+writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${kind === "music" && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
 items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);
