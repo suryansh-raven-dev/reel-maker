@@ -1,0 +1,68 @@
+{
+  "lake.jpg": {
+    "title": "Snowy mountains lake reflection Wasserauen",
+    "author": "Unknown author",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://www.rawpixel.com/image/3305359/free-photo-image-landscape-river-lake-nature",
+    "library": "Openverse",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "aurora-shore.jpg": {
+    "title": "Lofoten, Norway (Unsplash)",
+    "author": "Johannes Groll followhansi",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "page": "https://commons.wikimedia.org/wiki/File:Lofoten,_Norway_(Unsplash).jpg",
+    "library": "Wikimedia Commons",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "aurora.jpg": {
+    "title": "Aurora borealis over Lapland (Unsplash)",
+    "author": "Vincent Guth vingtcent",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
+    "page": "https://commons.wikimedia.org/w/index.php?curid=61916445",
+    "library": "Openverse",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "dunes.jpg": {
+    "title": "Free sand dunes, desert image",
+    "author": "Unknown author",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://www.rawpixel.com/image/5917279/photo-image-public-domain-free-landscape",
+    "library": "Openverse",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "night-sky.jpg": {
+    "title": "Night Sky - Boney Mountain & Milky Way (11074300594)",
+    "author": "Santa Monica Mountains National Recreation Area",
+    "licence": "pdm",
+    "licenceName": "Public domain",
+    "licenceUrl": "",
+    "page": "https://commons.wikimedia.org/wiki/File:Night_Sky_-_Boney_Mountain_%26_Milky_Way_(11074300594).jpg",
+    "library": "Wikimedia Commons",
+    "shareAlike": false,
+    "creditNeeded": false
+  },
+  "music.mp3": {
+    "title": "Ambient Piano Guitar Texture E",
+    "author": "deadrobotmusic",
+    "licence": "cc0",
+    "licenceName": "CC0 (no conditions)",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "page": "https://freesound.org/people/deadrobotmusic/sounds/703137",
+    "library": "Openverse",
+    "shareAlike": false,
+    "creditNeeded": false
+  }
+}

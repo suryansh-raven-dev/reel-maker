@@ -6,11 +6,11 @@ adds captions, moves your pictures and clips, and hands you a finished video. No
 
 | English, HD, SDR | Hindi, 2K, 60 fps, HDR |
 |---|---|
-| ![English sample](examples/three-habits.gif) | ![Hindi sample](examples/three-habits-hi.gif) |
-| [video with sound](examples/three-habits.mp4) · [reel file](examples/three-habits.json) | [video with sound](examples/three-habits-hi.mp4) · [reel file](examples/three-habits-hi.json) |
+| [<img src="examples/three-views-cover.jpg" width="270" alt="English sample: three views worth the trip">](examples/three-views.mp4) | [<img src="examples/three-views-hi-cover.jpg" width="270" alt="Hindi sample">](examples/three-views-hi.mp4) |
+| [play with sound](examples/three-views.mp4) · [reel file](examples/three-views.json) · [credits](examples/three-views-credits.txt) | [play with sound](examples/three-views-hi.mp4) · [reel file](examples/three-views-hi.json) · [credits](examples/three-views-hi-credits.txt) |
 
-The previews are silent and small; the videos have the voice. The pictures in these two
-samples are drawn by the test itself, so the repository holds nobody's photos.
+Both samples have a voice and music. Their photos and music were found by the skill's own
+search, under licences with no conditions (CC0 and public domain), and are credited.
 
 ## Use it in a chat app (ChatGPT, Claude, Gemini)
 
