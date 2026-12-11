@@ -1,5 +1,23 @@
 # Changes
 
+## 1.10.0
+
+Someone talking.
+
+- **Captions from a clip's own speech** (`speech`): a video of someone talking is
+  listened to on the computer (faster-whisper, free, nothing sent out) and captioned word
+  by word in the reel's caption style. The scene lasts as long as the stretch used and
+  keeps its sound; graphics can arrive on a word the person says.
+- **Tidy** (`tidy`): silences over 0.6 seconds and "um"s and "uh"s are cut out and the
+  rest joined, with the captions kept in step. The check reports how much was cut.
+- **Keep the face in frame** (`focus: "face"`): the speaker's face is found (OpenCV) and
+  the picture aimed at it, following it when it moves, so a wide clip works in a tall reel.
+- **A long recording into Shorts** (`clips.mjs`): the recording is written out as
+  numbered sentences with suggested moments; the agent picks, and each pick becomes its
+  own reel, cut on sentence edges, tidied and checked. A sound-only recording becomes
+  clips over a coloured background.
+- Setup lists listening and face finding as optional parts.
+
 ## 1.9.0
 
 Motion graphics.

@@ -17,8 +17,10 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs, findBrowser } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath, SAFE_ZONES } from "./lib/plan.mjs";
+import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, wordIndex, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath, SAFE_ZONES } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
+import { wordsIn, keepRanges, keptSeconds, placeWords, faceCamera, hearLanguage } from "./lib/speech.mjs";
+import { hear, findFaces, cutClip, canHear, canSeeFaces, HEAR_PACKAGE, FACES_PACKAGE } from "./lib/hear.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -46,6 +48,8 @@ if (args.doctor) {
   const py = has("python3") ? "python3" : "python";
   const neural = has("uv") || spawnSync(py, ["-c", "import edge_tts"], { stdio: "ignore" }).status === 0;
   rows.push([neural, "the free neural voices", "macOS: brew install uv; Windows: winget install astral-sh.uv; Linux: see docs.astral.sh/uv"]);
+  rows.push([canHear(), "listening to clips (optional: captions from what a clip's speaker says, tidying, long recording to clips)", `install uv, or: pip install ${HEAR_PACKAGE}`]);
+  rows.push([canSeeFaces(), "finding faces (optional: \"focus\": \"face\")", `install uv, or: pip install ${FACES_PACKAGE}`]);
   if (process.platform === "darwin") {
     const natural = /\S/.test((spawnSync("swift", [join(here, "narrate.swift"), "--voices"], { encoding: "utf8" }).stdout || "").replace(/No natural voice.*/s, ""));
     rows.push([natural, "a natural voice on this Mac (optional, for English with nothing sent out)", "System Settings > Accessibility > Read & Speak > System voice: pick a Siri voice once"]);
@@ -166,6 +170,8 @@ const graphicsOf = (s) => {
   return list.length ? `, with ${list.join(", ")}` : "";
 };
 
+// Before listening, a clip of someone talking is planned at the length of its stretch.
+const planned = () => Object.fromEntries(spec.scenes.filter((s) => s.speech && media[s.id] && !media[s.id].waiting).map((s) => { const m = media[s.id]; return [s.id, { ms: Math.round((Math.min(m.end ?? m.seconds, m.seconds) - m.start) * 1000), words: [] }]; }));
 const report = (timeline) => {
   let { ask, note } = shortfalls(spec, timeline, media);
   // One scene alone is short by design.
@@ -176,7 +182,7 @@ const report = (timeline) => {
 };
 
 if (args.prompts) {
-  const timeline = buildTimeline(spec, null);
+  const timeline = buildTimeline(spec, planned());
   const list = artPrompts({ ...spec, art: { ...(spec.art || {}), base } }, timeline);
   if (!list.length) die('No scene asks for a picture. Give a scene "art" (what its picture shows) and "media" (where it will be saved), and the reel "art": { "style": "..." }.', 2);
   const sheet = resolve(typeof args.prompts === "string" ? args.prompts : join(base, `${name}-prompts.md`));
@@ -196,7 +202,7 @@ if (args.prompts) {
 }
 
 if (args.plan) {
-  const timeline = buildTimeline(spec, null);
+  const timeline = buildTimeline(spec, planned());
   if (brandFrom) console.log(`Brand: ${brandFrom}`);
   console.log(`Plan for "${spec.title || name}": ${timeline.scenes.length} scenes, about ${(timeline.total / 1000).toFixed(0)} seconds (estimated before the voice is made), ${size.name}, ${fps} fps, ${range.toUpperCase()}, ${LANGUAGES[language]} voice, captions: ${CAPTION_STYLES[captionSet.style].name}.`);
   for (const s of timeline.scenes) console.log(`  ${s.id}: ${(s.dur / 1000).toFixed(1)}s, ${s.opener ? "your logo and name" : media[s.id]?.waiting ? "a picture still to be made" : media[s.id] ? `${media[s.id].kind} ${media[s.id].width}x${media[s.id].height}` : "words on colour"}, ${s.motion}, in by ${s.transition}${graphicsOf(s)}`);
@@ -208,6 +214,57 @@ if (args.plan) {
 }
 
 mkdirSync(join(work, "media"), { recursive: true });
+
+// Clips of someone talking: each is listened to, so its captions are what was said. A
+// tidied clip loses its silences and fillers (a new, shorter clip takes its place), and a
+// focused one gets a camera that keeps the speaker's face in the frame.
+const wordIndexOf = (placed, word) => wordIndex(placed.map((w) => w.text).join(" "), word);
+const heardScenes = {};
+const talking = spec.scenes.filter((s) => s.speech || s.focus);
+if (talking.length) {
+  console.log("\n== listening");
+  if (talking.some((s) => s.speech) && !canHear()) die(`Captions from a clip's own speech need the free listening package. Install uv (macOS: brew install uv; Windows: winget install astral-sh.uv; Linux: docs.astral.sh/uv), or: pip install ${HEAR_PACKAGE}`);
+  if (talking.some((s) => s.focus) && !canSeeFaces()) die(`"focus": "face" needs the free OpenCV package. Install uv, or: pip install ${FACES_PACKAGE}`);
+  for (const s of talking) {
+    const m = media[s.id];
+    let start = m.start, end = Math.min(m.end ?? m.seconds, m.seconds);
+    if (s.speech) {
+      const opts = typeof s.speech === "object" ? s.speech : {};
+      const heard = hear(m.source, work, { model: opts.model || spec.hear?.model || "small", language: opts.language || hearLanguage(language) });
+      if (!heard) die(`Scene "${s.id}": ${s.media} could not be listened to.`);
+      let said = wordsIn(heard, start, end), placed;
+      if (!said.length) die(`Scene "${s.id}": no speech was heard in ${s.media} between ${start.toFixed(1)}s and ${end.toFixed(1)}s. Check "mediaStart" and "mediaEnd", or leave out "speech".`);
+      if (s.tidy) {
+        const t = typeof s.tidy === "object" ? s.tidy : {}, fillers = t.fillers !== false;
+        const ranges = keepRanges(said, { start, end, gap: t.gap ?? 0.6, fillers });
+        const kept = keptSeconds(ranges), saved = end - start - kept;
+        if (ranges.length && saved >= 0.3) {
+          const cut = join(work, "media", `tidy-${s.id}.mp4`);
+          if (!cutClip(m.source, ranges, cut)) die(`Scene "${s.id}": the tidied clip could not be made.`);
+          placed = placeWords(said, ranges, { fillers });
+          Object.assign(m, { original: m.original || m.source, source: cut, start: 0, end: undefined, ...probe(cut), tidied: { from: +(end - start).toFixed(2), to: +kept.toFixed(2), cuts: ranges.length - 1 + (ranges[0].start - start > 0.05 ? 1 : 0) } });
+          s.mediaStart = 0; delete s.mediaEnd;
+          start = 0; end = m.seconds;
+          console.log(`  ${s.id}: tidied, ${(saved).toFixed(1)}s of silence${fillers ? " and fillers" : ""} cut (${m.tidied.from}s to ${m.tidied.to}s)`);
+        } else console.log(`  ${s.id}: nothing worth tidying (under 0.3s of silence)`);
+      }
+      placed ||= said.map((w) => ({ text: w.text, ms: Math.max(0, Math.round((w.start - start) * 1000)) }));
+      heardScenes[s.id] = { id: s.id, ms: Math.round((end - start) * 1000), words: placed, heardLanguage: heard.language };
+      for (const x of [...(s.callouts || []), ...(s.icons || []), s.lowerThird, typeof s.cta === "object" ? s.cta : null].filter((x) => x?.on)) {
+        if (wordIndexOf(placed, x.on) < 0) die(`Scene "${s.id}": "on": "${x.on}" is not a word heard in this clip. Heard: ${placed.map((w) => w.text).join(" ").slice(0, 200)}`);
+      }
+      console.log(`  ${s.id}: ${placed.length} words heard (${heard.language})`);
+    }
+    if (s.focus === "face") {
+      const found = findFaces(m.source, work, start, end);
+      if (found?.failed) die(`Scene "${s.id}": the face finder could not run (${found.failed}). Leave out "focus" to make the reel without it.`);
+      const cam = faceCamera(found, start, end);
+      if (cam) { s.camera = cam; console.log(`  ${s.id}: face kept in frame${cam.from === cam.to ? "" : ", following it across"}`); }
+      else console.log(`  ${s.id}: no face found often enough; the picture stays centred`);
+      m.focus = cam ? "face" : "none";
+    }
+  }
+}
 const ffq0 = (argv) => { const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...argv], { stdio: ["ignore", "inherit", "inherit"] }); if (r.status !== 0) die("ffmpeg could not prepare a sound (see above)."); };
 const step = (label, cmd, argv, opts = {}) => {
   console.log(`\n== ${label}`);
@@ -293,6 +350,8 @@ for (const sc of own) {
   console.log(`  ${sc.id}: ${(ms / 1000).toFixed(1)}s of ${length.toFixed(1)}s kept${sc.say ? `, captions ${starts ? "at the times given" : "spread by length"}` : ", no captions (no \"say\")"}`);
 }
 if (own.length && !narration.voice) narration.voice = "your own recording";
+Object.assign(narration, heardScenes);
+if (Object.keys(heardScenes).length && !narration.voice) narration.voice = "the clips' own speech";
 
 // The music's beat: how loud each instant is, where that rises sharply (an onset), and the
 // steady spacing and starting point that catch the most onsets. Nothing is found in music
@@ -533,7 +592,7 @@ step("mix", "ffmpeg", ["-y", "-loglevel", "error", ...inputs, "-i", silent, "-fi
 const beside = (suffix) => out.replace(/\.mp4$/i, "") + suffix;
 // Borrowed pictures, clips and music carry their credit (find.mjs records it beside each file).
 const borrowed = [];
-for (const file of [...Object.values(media).map((m) => m.source), ...Object.values(media2).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
+for (const file of [...Object.values(media).map((m) => m.original || m.source), ...Object.values(media2).map((m) => m.source), ...(spec.music?.file ? [mediaPath(spec.music.file, base)] : [])]) {
   const book = join(dirname(file), "credits.json");
   if (!existsSync(book)) continue;
   let entry = null;
@@ -545,6 +604,6 @@ if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pic
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
 if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, graphics: { proof: graphicsProof, callouts: timeline.scenes.reduce((k, x) => k + x.callouts.length, 0), icons: timeline.scenes.reduce((k, x) => k + x.icons.length, 0), opener: timeline.scenes.find((x) => x.opener)?.dur || 0 }, safe: safeProof ? { ...safeProof, zones: SAFE_ZONES } : null, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, opener: s.opener, say: s.say, own: s.own, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, graphics: { proof: graphicsProof, callouts: timeline.scenes.reduce((k, x) => k + x.callouts.length, 0), icons: timeline.scenes.reduce((k, x) => k + x.icons.length, 0), opener: timeline.scenes.find((x) => x.opener)?.dur || 0 }, safe: safeProof ? { ...safeProof, zones: SAFE_ZONES } : null, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, opener: s.opener, say: s.say, own: s.own, speech: s.speech, heard: s.speech ? s.words.map((w) => w.text).join(" ") : undefined, tidied: media[s.id]?.tidied || null, focus: media[s.id]?.focus || null, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
 console.log(`\n${spec.draft ? "Draft (small and quick, to look at; not for posting)" : args.scene ? "One scene" : "Reel"}: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

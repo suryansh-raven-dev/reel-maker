@@ -91,7 +91,8 @@ const POS = H > W * 1.5 ? { top: 0.2, middle: 0.5, bottom: 0.73 } : H > W ? { to
 // A camera move: the picture's point (x, y) is brought to the middle of the frame at a
 // zoom, from one place to another across the scene. The frame never leaves the picture.
 function cameraAt(s, p) {
-  const e = easeInOut(p), a = s.camera.from, b = s.camera.to;
+  // A camera following a face moves at the face's own steady pace; a designed move eases.
+  const e = s.camera.steady ? clamp(p) : easeInOut(p), a = s.camera.from, b = s.camera.to;
   return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, zoom: a.zoom * Math.pow(b.zoom / a.zoom, e) };
 }
 function putCamera(g, img, base, c) {

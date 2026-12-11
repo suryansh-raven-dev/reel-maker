@@ -1,0 +1,9 @@
+{
+  "title": "Morning Walks",
+  "language": "en",
+  "captions": { "style": "karaoke", "position": "bottom" },
+  "scenes": [
+    { "id": "talk", "media": "media/speaking.mp4", "speech": true, "tidy": true, "focus": "face", "text": "Why walk in the morning", "icons": [{ "icon": "bolt", "on": "coffee" }] },
+    { "id": "end", "text": "Try it tomorrow", "seconds": 2.4 }
+  ]
+}
