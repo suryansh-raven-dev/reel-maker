@@ -42,7 +42,11 @@ export const VOICE_LANGUAGE = { hinglish: "hi", sa: "hi" };
 export const VOICE_DEFAULT = { rate: 0.9, pitch: -6 };
 export const RATE_RANGE = [0.5, 2], PITCH_RANGE = [-30, 30];
 // Sounds the skill can make by itself, with no file.
-export const BUILT_IN_SOUNDS = ["bell", "drone"];
+// Sounds made on the computer: two long ambient ones, and short effects.
+export const BUILT_IN_SOUNDS = ["bell", "drone", "whoosh", "pop", "click", "ding", "rise", "boom", "tick", "typing"];
+// Transitions that move the picture, where "transitionSounds" puts a whoosh.
+export const MOVING_TRANSITIONS = ["slide-left", "slide-right", "slide-up", "slide-down", "zoom", "wipe", "iris", "flash"];
+const denoiseProblem = (v) => (v === undefined || typeof v === "boolean" || (typeof v === "number" && v >= 0.1 && v <= 1) ? null : "denoise is true (a moderate clean-up), false, or a strength from 0.1 to 1");
 export const HOLD_MAX = 8;
 export const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 export const SPEED_RANGE = [0.25, 4];
@@ -52,7 +56,11 @@ export const ARROW_FROM = ["left", "right", "top", "bottom"];
 export const CTA_KINDS = { follow: "Follow", subscribe: "Subscribe", like: "Like", share: "Share", save: "Save", comment: "Comment" };
 export const ICONS = ["heart", "star", "check", "cross", "fire", "bulb", "bolt", "clock", "pin", "bell", "thumb", "sparkle", "up", "down", "question", "exclaim"];
 export const SPLIT_LAYOUTS = ["stack", "side", "pip"];
-export const GRAPHICS = { callouts: "callout", lowerThird: "lower third", step: "step number", stat: "counting number", quote: "quote card", cta: "call to action", icons: "icon", split: "split screen" };
+export const GRAPHICS = { callouts: "callout", lowerThird: "lower third", step: "step number", stat: "counting number", quote: "quote card", cta: "call to action", icons: "icon", split: "split screen", chart: "chart", diagram: "diagram", code: "code card" };
+export const CHART_TYPES = ["bar", "line"];
+export const DIAGRAM_LAYOUTS = ["row", "column"];
+// A card fills the middle of the frame: one a scene.
+const CARDS = ["stat", "quote", "chart", "diagram", "code"];
 // Where the apps draw their own buttons and words over a vertical video, as shares of the
 // frame. The apps publish no figures for ordinary posts; these are the margins most
 // published measurements agree on (about 130 px at the top, 320 px at the bottom and
@@ -108,11 +116,20 @@ export function prepare(spec) {
 const INDIC = /[\u0900-\u097f\u0b80-\u0bff\u0c00-\u0c7f\u0d00-\u0d7f]/;
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down", "drift", "none"];
 export const TRANSITIONS = ["cut", "fade", "dissolve", "slide-left", "slide-right", "slide-up", "slide-down", "zoom", "blur", "wipe", "iris", "flash"];
-// A look is a set of defaults; "effects" turns each part up, down or off.
+// A look is a set of defaults that go together: type, colours, caption style, how scenes
+// arrive and the background behind words; "effects", "theme" and "captions" in the reel
+// file change any part of it.
+const NONE = { glow: 0, vignette: 0, grain: 0, grade: "none", particles: "none", backdrop: "lights" };
 export const LOOKS = {
-  plain: { effects: { glow: 0, vignette: 0, grain: 0, grade: "none", particles: "none" }, type: "sans", transition: "fade", textAnimation: "rise", hold: 0 },
-  cinematic: { effects: { glow: 0.6, vignette: 0.6, grain: 0.4, grade: "warm", particles: "dust" }, type: "serif", transition: "dissolve", textAnimation: "fade", hold: 0.5 },
+  plain: { effects: { ...NONE }, type: "sans", transition: "fade", textAnimation: "rise", hold: 0, about: "the default: soft lights behind words, karaoke captions" },
+  cinematic: { effects: { ...NONE, glow: 0.6, vignette: 0.6, grain: 0.4, grade: "warm", particles: "dust" }, type: "serif", transition: "dissolve", textAnimation: "fade", hold: 0.5, about: "glow, grain, a warm grade, dust, serif type, slow dissolves" },
+  clean: { effects: { ...NONE, backdrop: "grid" }, theme: { background: ["#0b1220", "#16233b"], text: "#ffffff", accent: "#4cc9f0" }, captions: "bar", type: "sans", transition: "fade", textAnimation: "rise", hold: 0, about: "clean and professional: navy, a cool blue accent, a quiet grid, bar captions" },
+  flat: { effects: { ...NONE, backdrop: "shapes" }, theme: { background: ["#1d3557", "#1d3557"], text: "#ffffff", accent: "#ffb703" }, captions: "box", type: "sans", transition: "slide-left", textAnimation: "pop", hold: 0, about: "flat motion graphics: solid colour, drifting shapes, words that pop, slides" },
+  bold: { effects: { ...NONE, vignette: 0.65 }, theme: { background: ["#111111", "#2b0a3d"], text: "#ffffff", accent: "#ff3d71" }, captions: "pop", type: "sans", transition: "zoom", textAnimation: "pop", hold: 0, about: "loud and fast: one word at a time, zooms, a hot pink accent" },
+  documentary: { effects: { ...NONE, vignette: 0.4, grain: 0.25, grade: "cool" }, theme: { background: ["#1a1a1a", "#2a2622"], text: "#ffffff", accent: "#e9c46a" }, captions: "minimal", type: "serif", transition: "dissolve", textAnimation: "fade", hold: 0.3, about: "calm and factual: a cool grade, light grain, small captions, dissolves" },
+  vintage: { effects: { ...NONE, glow: 0.3, vignette: 0.6, grain: 0.6, grade: "gold", particles: "dust" }, theme: { background: ["#2b2118", "#4a3423"], text: "#fff4e0", accent: "#d4a373" }, captions: "typewriter", type: "serif", transition: "dissolve", textAnimation: "type", hold: 0.3, about: "old film: heavy grain, a gold grade, dust, typed words" },
 };
+export const BACKDROPS = ["lights", "grid", "shapes"];
 export const GRADES = ["none", "warm", "gold", "cool"];
 export const PARTICLES = ["none", "dust", "petals"];
 export const TYPES = ["sans", "serif"];
@@ -257,10 +274,11 @@ export function specProblems(spec, base, { pending = false } = {}) {
     const e = spec.effects;
     if (!e || typeof e !== "object" || Array.isArray(e)) out.push('effects: write it as { "glow": 0.6, "vignette": 0.6, "grain": 0.4, "grade": "warm", "particles": "dust" }');
     else {
-      for (const k of Object.keys(e)) if (!["glow", "vignette", "grain", "grade", "particles"].includes(k)) out.push(`effects: "${k}" is not one of: glow, vignette, grain, grade, particles`);
+      for (const k of Object.keys(e)) if (!["glow", "vignette", "grain", "grade", "particles", "backdrop"].includes(k)) out.push(`effects: "${k}" is not one of: glow, vignette, grain, grade, particles, backdrop`);
       for (const k of ["glow", "vignette", "grain"]) if (e[k] !== undefined && !(typeof e[k] === "number" && e[k] >= 0 && e[k] <= 1)) out.push(`effects.${k} is a number from 0 (off) to 1 (strongest)`);
       one("effects.grade", e.grade, GRADES);
       one("effects.particles", e.particles, PARTICLES);
+      one("effects.backdrop", e.backdrop, BACKDROPS);
     }
   }
   if (!Array.isArray(spec.scenes) || !spec.scenes.length) return [...out, "scenes: a reel needs at least one scene"];
@@ -271,7 +289,9 @@ export function specProblems(spec, base, { pending = false } = {}) {
     if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
     else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
     ids.add(s.id);
-    if (!s.say && !s.text && !s.voice && !s.stat && !s.quote && !s.speech) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text", "stat" or "quote")`);
+    if (!s.say && !s.text && !s.voice && !s.speech && !CARDS.some((k) => s[k])) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text", "stat", "quote", "chart", "diagram" or "code")`);
+    if (denoiseProblem(s.denoise)) out.push(`${name}: ${denoiseProblem(s.denoise)}`);
+    else if (s.denoise !== undefined && s.voice === undefined && !s.speech && !s.clipSound) out.push(`${name}: denoise cleans a recording's sound; this scene has no recording ("voice") and keeps no clip sound ("clipSound" or "speech")`);
     if (s.voice !== undefined) {
       // The person's own recording for this scene. Its words ("say") are only for the captions, in any script.
       if (typeof s.voice !== "string" || /^[a-z]+:\/\//i.test(s.voice)) out.push(`${name}: voice is a recording on this computer, such as "voice/verse.m4a"`);
@@ -334,9 +354,45 @@ export function specProblems(spec, base, { pending = false } = {}) {
       if (!q || typeof q !== "object" || typeof q.text !== "string" || !q.text.trim() || letters(q.text) > 220) out.push(`${name}: quote is { "text": "...", "by": "Seneca" }, the words 220 characters at most`);
       else if (q.by !== undefined && (typeof q.by !== "string" || letters(q.by) > 40)) out.push(`${name}: quote.by is who said it, 40 characters at most`);
     }
-    if (s.stat !== undefined || s.quote !== undefined) {
-      const what = s.stat !== undefined ? "stat" : "quote";
-      if (s.stat !== undefined && s.quote !== undefined) out.push(`${name}: a scene shows a stat or a quote, not both`);
+    if (s.chart !== undefined) {
+      const c = s.chart, num = (v) => typeof v === "number" && Number.isFinite(v);
+      const list = c && typeof c === "object" ? c.values : null, kind = c?.type || "bar", most = kind === "line" ? 12 : 8;
+      if (!c || typeof c !== "object" || !Array.isArray(list)) out.push(`${name}: chart is { "type": "bar", "values": [{ "label": "Mon", "value": 3 }, { "label": "Tue", "value": 5 }] }`);
+      else {
+        if (!CHART_TYPES.includes(kind)) out.push(`${name}: chart.type is "bar" or "line"`);
+        if (CHART_TYPES.includes(kind) && (list.length < 2 || list.length > most)) out.push(`${name}: a ${kind} chart shows 2 to ${most} values`);
+        list.forEach((v, k) => { if (!v || typeof v !== "object" || !num(v.value) || typeof v.label !== "string" || !v.label.trim() || letters(v.label) > 14) out.push(`${name}: chart value ${k + 1} is { "label": "Mon", "value": 3 }, the label 14 characters at most`); });
+        if (list.some((v) => num(v?.value) && v.value < 0)) out.push(`${name}: a chart here draws values of 0 and above`);
+        for (const k of ["prefix", "suffix"]) if (c[k] !== undefined && (typeof c[k] !== "string" || letters(c[k]) > 6)) out.push(`${name}: chart.${k} is a sign or unit beside each value, 6 characters at most`);
+        if (c.decimals !== undefined && !(Number.isInteger(c.decimals) && c.decimals >= 0 && c.decimals <= 2)) out.push(`${name}: chart.decimals is 0 to 2`);
+        if (c.title !== undefined && (typeof c.title !== "string" || letters(c.title) > 60)) out.push(`${name}: chart.title says what is measured, 60 characters at most`);
+        if (c.highlight !== undefined && !list.some((v) => v?.label === c.highlight)) out.push(`${name}: chart.highlight is the label of one value, which then takes the accent colour`);
+      }
+    }
+    if (s.diagram !== undefined) {
+      const d = s.diagram;
+      if (!d || typeof d !== "object" || !Array.isArray(d.steps) || d.steps.length < 2 || d.steps.length > 5 || !d.steps.every((x) => typeof x === "string" && x.trim() && letters(x) <= 28)) out.push(`${name}: diagram is { "steps": ["Idea", "Script", "Voice", "Reel"] }: 2 to 5 boxes, 28 characters each at most, joined by arrows in order`);
+      else {
+        if (d.layout !== undefined && !DIAGRAM_LAYOUTS.includes(d.layout)) out.push(`${name}: diagram.layout is "row" (side by side) or "column" (one under another); left out, it follows the frame's shape`);
+        if (d.title !== undefined && (typeof d.title !== "string" || letters(d.title) > 60)) out.push(`${name}: diagram.title is 60 characters at most`);
+        if (d.loop !== undefined && typeof d.loop !== "boolean") out.push(`${name}: diagram.loop is true when the last box leads back to the first`);
+      }
+    }
+    if (s.code !== undefined) {
+      const c = s.code, lines = typeof c?.text === "string" ? c.text.replace(/\s+$/, "").split("\n") : null;
+      if (!c || typeof c !== "object" || !lines || !c.text.trim()) out.push(`${name}: code is { "text": "let total = 0;\\nfor (const x of list) total += x;", "highlight": [2] }`);
+      else {
+        if (lines.length > 14) out.push(`${name}: code shows 14 lines at most (it has ${lines.length}); show the part that matters`);
+        const long = lines.findIndex((l) => l.replace(/\t/g, "  ").length > 48);
+        if (long >= 0) out.push(`${name}: code line ${long + 1} is ${lines[long].length} characters; 48 at most, or it is too small to read on a phone`);
+        if (c.highlight !== undefined && !(Array.isArray(c.highlight) && c.highlight.every((n) => Number.isInteger(n) && n >= 1 && n <= lines.length))) out.push(`${name}: code.highlight lists line numbers from 1 to ${lines.length}`);
+        if (c.language !== undefined && (typeof c.language !== "string" || letters(c.language) > 16)) out.push(`${name}: code.language is a short label shown on the card, such as "Python"`);
+      }
+    }
+    const cards = CARDS.filter((k) => s[k] !== undefined);
+    if (cards.length) {
+      const what = { stat: "stat", quote: "quote", chart: "chart", diagram: "diagram", code: "code card" }[cards[0]];
+      if (cards.length > 1) out.push(`${name}: a scene shows one of ${cards.join(", ")}, not ${cards.length === 2 ? "both" : "several"}`);
       if (textAt === "middle") out.push(`${name}: a ${what} sits in the middle of the frame, where this scene's words are; move the words ("textPosition": "top")`);
       if (capMiddle) out.push(`${name}: a ${what} sits in the middle of the frame, where the captions are; move the captions`);
       if ((s.lowerThird !== undefined || s.cta !== undefined) && !s.endCard) out.push(`${name}: a ${what} fills the frame; give the ${s.lowerThird !== undefined ? "lower third" : "call to action"} a scene of its own`);
@@ -469,6 +525,8 @@ export function specProblems(spec, base, { pending = false } = {}) {
       if (a.subjects !== undefined && (!a.subjects || typeof a.subjects !== "object" || Array.isArray(a.subjects) || !Object.entries(a.subjects).every(([k, v]) => /^[a-z0-9-]+$/.test(k) && typeof v === "string" && v.trim() && letters(v) <= 300))) out.push('art.subjects: a name in small letters for each person or thing that returns, with its fixed description: { "krishna": "Krishna, blue skin, peacock feather, yellow silk" }');
     }
   }
+  if (denoiseProblem(spec.denoise)) out.push(denoiseProblem(spec.denoise));
+  if (spec.transitionSounds !== undefined && !(typeof spec.transitionSounds === "boolean" || (typeof spec.transitionSounds === "number" && spec.transitionSounds > 0 && spec.transitionSounds <= 1))) out.push("transitionSounds is true (a soft whoosh on every moving transition), false, or a volume above 0 and at most 1");
   if (spec.hold !== undefined && !(typeof spec.hold === "number" && spec.hold >= 0 && spec.hold <= HOLD_MAX)) out.push(`hold is the quiet seconds after each spoken line, from 0 to ${HOLD_MAX}`);
   if (spec.sounds !== undefined) {
     if (!Array.isArray(spec.sounds)) out.push('sounds: write it as a list, such as [{ "sound": "bell", "at": "verse" }]');
@@ -559,9 +617,11 @@ export function buildTimeline(spec, narration, beat) {
     // A clip that was given an end, with nothing said, runs for the stretch cut from it.
     const cut = !spoken && !s.seconds && s.mediaEnd !== undefined ? Math.max(1200, Math.round(((s.mediaEnd - (s.mediaStart || 0)) / (s.speed || 1)) * 1000)) : null;
     // A card with nothing said stays long enough to be read.
-    const card = s.quote ? Math.min(8, Math.max(3.5, words(s.quote.text).length * 0.38 + 1.6)) : s.stat ? 3.6 : SILENT_MS / 1000;
-    // A button needs time to land and be tapped, and a number time to count and be read.
-    const floor = s.cta && !s.endCard ? 3000 : s.stat ? 3000 : 0;
+    const codeLines = s.code ? String(s.code.text).replace(/\s+$/, "").split("\n").length : 0;
+    const card = s.quote ? Math.min(8, Math.max(3.5, words(s.quote.text).length * 0.38 + 1.6)) : s.stat ? 3.6
+      : s.chart ? 3.2 + s.chart.values.length * 0.25 : s.diagram ? 1.6 + s.diagram.steps.length * 0.8 : s.code ? Math.min(9, 2.4 + codeLines * 0.35) : SILENT_MS / 1000;
+    // A button needs time to land and be tapped, a number time to count, a chart, diagram or code time to build and be read.
+    const floor = s.cta && !s.endCard ? 3000 : s.stat ? 3000 : s.chart || s.diagram || s.code ? Math.round(card * 1000 * 0.8) : 0;
     const dur = Math.max(floor, speech && voiced ? Math.max(1200, voiced.ms) : spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || card) * 1000));
     return { voiced, spoken, speech, audioMs, hold, dur, pad: 0, transition: i === 0 ? "cut" : s.transition || look.transition };
   });
@@ -617,6 +677,9 @@ export function buildTimeline(spec, narration, beat) {
       step: step ? { n: step.n, of: step.of || 0 } : null,
       stat: s.stat ? { value: s.stat.value, from: s.stat.from ?? 0, prefix: s.stat.prefix || "", suffix: s.stat.suffix || "", decimals: s.stat.decimals ?? 0, label: s.stat.label || "", of: s.stat.of || 0 } : null,
       quote: s.quote ? { text: s.quote.text, by: s.quote.by || "" } : null,
+      chart: s.chart ? { type: s.chart.type || "bar", values: s.chart.values.map((v) => ({ label: v.label, value: v.value })), prefix: s.chart.prefix || "", suffix: s.chart.suffix || "", decimals: s.chart.decimals ?? 0, title: s.chart.title || "", highlight: s.chart.highlight ?? null } : null,
+      diagram: s.diagram ? { steps: s.diagram.steps, layout: s.diagram.layout || null, title: s.diagram.title || "", loop: !!s.diagram.loop } : null,
+      code: s.code ? { lines: String(s.code.text).replace(/\s+$/, "").replace(/\t/g, "  ").split("\n"), highlight: s.code.highlight || [], language: s.code.language || "" } : null,
       cta: cta ? { kind: cta.kind, text: cta.text || CTA_KINDS[cta.kind], ...span(cta, s.endCard ? 0.7 : 0.8, 0, 2200) } : null,
       icons: (s.icons || []).map((c, k) => ({ icon: c.icon || null, emoji: c.emoji || null, x: c.x ?? null, y: c.y ?? null, size: c.size ?? 0.15, color: c.color || null, ...span(c, 0.7 + 0.35 * k, 0) })),
       split: s.split && s.media ? { layout: s.split.layout || (frame.H >= frame.W ? "stack" : "side"), corner: s.split.corner || "top-right", labels: s.split.labels || [] } : null,
@@ -666,7 +729,7 @@ export function shortfalls(spec, timeline, media) {
   const ask = [], note = [];
   const size = frameOf(spec);
   // An opener, an end card, a counting number and a quote are cards by design, not scenes short of a picture.
-  const bare = timeline.scenes.filter((s) => !media[s.id] && !s.endCard && !s.opener && !s.stat && !s.quote);
+  const bare = timeline.scenes.filter((s) => !media[s.id] && !s.endCard && !s.opener && !CARDS.some((k) => s[k]));
   const n = timeline.scenes.filter((s) => !s.endCard && !s.opener).length;
   if (bare.length === n) ask.push(`No pictures or videos yet: all ${n} scenes will be words on a coloured background. Ask for ${Math.min(n, Math.max(3, Math.ceil(n * 0.6)))} or more photos or clips that show the subject.`);
   else if (bare.length > n * 0.4) ask.push(`${bare.length} of ${n} scenes have no picture or video (${bare.map((s) => s.id).join(", ")}). Ask for ${bare.length} more, or accept word cards for those scenes.`);
@@ -691,10 +754,10 @@ export function shortfalls(spec, timeline, media) {
     if (opening > 12) note.push(`Script: the opening line is ${opening} words. A hook has about two seconds: say the point in 10 words or fewer, and explain after.`);
     if (/^(hi|hello|hey|welcome|in this (video|reel)|today (we|i)|namaste|नमस्ते|नमस्कार|आज हम|दोस्तों)(?=[\s,.!]|$)/i.test(String(first.say).trim())) note.push("Script: the reel opens with a greeting or an announcement. Open with the point itself; a viewer decides in two seconds.");
   }
-  if (first && !first.text && !first.stat && !first.quote && real.length > 1 && !slow) note.push("Script: the first scene shows no words. Many people watch with the sound off: give it a short on-screen hook.");
+  if (first && !first.text && !CARDS.some((k) => first[k]) && real.length > 1 && !slow) note.push("Script: the first scene shows no words. Many people watch with the sound off: give it a short on-screen hook.");
   for (const s of real) if (s.text && words(s.text).length > 9 && !slow) note.push(`Script: scene "${s.id}" shows ${words(s.text).length} words on screen; 7 or fewer read at a glance.`);
   if (!slow) for (const s of timeline.scenes) if (s.audioMs && s.dur > 8000) note.push(`Script: scene "${s.id}" stays on one idea for ${(s.dur / 1000).toFixed(0)} seconds; split it in two.`);
-  if (last && real.length > 2 && !last.text && !last.cta && !last.stat && !last.quote && !spec.endCard) note.push("Script: the reel ends with no words on screen. End on one thing to do or remember, or add an end card.");
+  if (last && real.length > 2 && !last.text && !last.cta && !CARDS.some((k) => last[k]) && !spec.endCard) note.push("Script: the reel ends with no words on screen. End on one thing to do or remember, or add an end card.");
   // Graphics that need a second look before the reel is made.
   for (const s of timeline.scenes) {
     if (s.callouts.length && media[s.id]?.kind === "video") note.push(`Scene "${s.id}": a callout stays where it is put while the clip moves under it. Use it on a still, or on a clip whose subject stays in place.`);

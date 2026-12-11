@@ -54,9 +54,11 @@ One JSON file describes a reel. Paths are relative to the file.
 | `shapes` | several shapes in one go: `["9:16", "1:1"]`, one file per shape |
 | `speakers` | named voices: `{ "guide": "en-US-GuyNeural", "friend": { "voice": "en-US-AriaNeural", "rate": 1.05 } }` |
 | `hold` | quiet seconds after every spoken line, 0 to 8 (default 0; 0.5 in the cinematic look) |
-| `sounds` | a list of sounds at their moments: `{ "sound": "bell" or "drone", or "file": "sounds/flute.mp3", "at": a scene id or seconds, "offset", "volume" (0.6), "seconds" }` |
-| `look` | `plain` (default) or `cinematic`: glow, darkened edges, grain, a warm grade, floating dust, serif type, dissolves |
-| `effects` | tunes the look, or adds parts of it to a plain reel: `glow`, `vignette`, `grain` (0 to 1), `grade` (`none`, `warm`, `gold`, `cool`), `particles` (`none`, `dust`, `petals`) |
+| `sounds` | a list of sounds at their moments: `{ "sound": "bell", or "file": "sounds/flute.mp3", "at": a scene id or seconds, "offset", "volume" (0.6), "seconds" }`. Built in (made on the computer, nothing to credit): `bell`, `drone` (long, ambient), `whoosh`, `pop`, `click`, `ding`, `rise` (builds to a moment), `boom`, `tick` (a clock), `typing` |
+| `transitionSounds` | `true` puts a soft whoosh on every transition that moves the picture (slides, zoom, wipe, iris, flash); a number from above 0 to 1 sets its volume (default 0.35) |
+| `denoise` | `true` takes background noise (hiss, hum, a fan, traffic) out of every recording (`voice`) and kept clip sound (`clipSound`, `speech`); a number from 0.1 to 1 sets the strength (true is 0.6). A scene's own `denoise` wins. The check reports the noise level before and after |
+| `look` | a named look that sets colours, caption style, type, transitions and effects together. `plain` (default); `cinematic` (glow, darkened edges, grain, warm grade, floating dust, serif, dissolves); `clean` (calm and professional: navy, a soft grid behind words, a caption bar, gentle fades); `flat` (flat motion graphics: solid colour, drifting shapes, boxed captions, slides and pops); `bold` (loud: black to purple, pink accent, darkened edges, pop captions, zooms); `documentary` (grey, cool grade, light grain, serif, plain captions, dissolves); `vintage` (warm and old: gold grade, heavy grain, dust, typewriter captions and words). The reel file's own `theme`, `captions`, `type` and `effects` win over the look's. `--look name` tries another look without editing the file |
+| `effects` | tunes the look, or adds parts of it to a plain reel: `glow`, `vignette`, `grain` (0 to 1), `grade` (`none`, `warm`, `gold`, `cool`), `particles` (`none`, `dust`, `petals`), `backdrop` (behind words with no picture: `lights`, `grid`, `shapes`) |
 | `type` | `sans` (default) or `serif` (the cinematic look's default): Judson for Latin, Tiro Devanagari Sanskrit for Devanagari |
 | `music` | `file` (the user's own audio) and `volume` 0 to 1 (default 0.22); it dips under the voice and fades out. `"beat": true` holds each scene a moment so the next arrives on the music's beat |
 | `progress` | `true` draws a thin progress line at the bottom |
@@ -78,6 +80,7 @@ One JSON file describes a reel. Paths are relative to the file.
 | `mediaStart`, `mediaEnd` | seconds into a video to start from, and to cut it at |
 | `speed` | a video's speed, from 0.25 (slow motion) to 4; 1 is as filmed |
 | `clipSound` | `true` keeps a video's own sound, a number above 0 and at most 1 sets its volume |
+| `denoise` | this scene's recording or clip sound only: `true`, `false`, or a strength from 0.1 to 1 (see the whole-reel `denoise`) |
 | `speech` | `true` on a video of someone talking: the clip is listened to and captioned with what is said, word by word. The scene lasts as long as the stretch used and keeps its sound. Also `{ "language": "hi", "model": "small" }` (language left out: worked out by listening; model: `tiny`, `base`, `small`, `medium`, `large-v3`). Not with `say`, `voice`, `speaker`, `seconds` or `speed`. An `on` word must be one heard in the clip |
 | `tidy` | with `speech`: cuts silences longer than 0.6 seconds and the "um"s and "uh"s, then joins what is left. `{ "gap": 1.0, "fillers": false }` keeps longer pauses or the fillers |
 | `focus` | `"face"` on a video: finds the speaker's face and keeps it in the frame, following it when it moves. A wide clip in a tall reel then shows the person, not the middle. Not with `camera` or `split` |
@@ -92,6 +95,9 @@ One JSON file describes a reel. Paths are relative to the file.
 | `step` | `2`, or `{ "n": 2, "of": 5 }`: the step's number in a disc over the words; with `of`, short bars under the words show how far along |
 | `stat` | a number that counts up, in the middle of the frame: `{ "value": 72, "suffix": "%", "label": "skip breakfast", "of": 100 }`. Also `from` (0), `prefix`, `decimals` (0 to 3). With `of`, a bar fills to that share |
 | `quote` | a quote card, in the middle: `{ "text": "The morning sets the day.", "by": "An old saying" }` |
+| `chart` | an animated chart, in the middle. Bars rise one after another: `{ "type": "bar", "values": [{ "label": "Mon", "value": 3 }, { "label": "Tue", "value": 5 }], "suffix": "%", "highlight": "Tue", "title": "Hours walked" }`. `"type": "line"` draws a line from left to right. 2 to 8 bars or 2 to 12 points, labels 14 characters at most, values 0 and above. Also `prefix`, `decimals` (0 to 2). `highlight` puts one value in the accent and mutes the rest |
+| `diagram` | boxes that appear in order, joined by arrows: `{ "steps": ["Idea", "Script", "Voice", "Reel"], "title": "How it works" }`. 2 to 5 steps of 28 characters at most; the last is filled. `layout`: `row` or `column` (left out: a row in a wide frame, a column in a tall one). `"loop": true` adds an arrow from the last back to the first |
+| `code` | a code card whose lines appear one by one, coloured by kind (keywords, strings, numbers, comments): `{ "text": "plan = ['walk']\nprint(plan)", "language": "Python", "highlight": [2] }`. 1 to 14 lines of 48 characters at most; `highlight` marks lines by number once all are in |
 | `lowerThird` | a name strap: `{ "title": "Asha Rao", "subtitle": "Mountain guide" }` |
 | `callouts` | 1 to 4 marks drawn on the picture: `{ "shape": "circle", "x": 0.6, "y": 0.4, "label": "The summit" }`. `shape`: `circle`, `arrow`, `box`. `x`, `y`: shares of the picture, as for `camera`. Also `size` (a share of the picture's width; left out, about a quarter of the frame), `w` and `h` for a box, `from` for an arrow (`left`, `right`, `top`, `bottom`) |
 | `icons` | 1 to 5 that pop in: `{ "icon": "heart", "on": "love" }` or `{ "emoji": "🔥" }`. Icons: `heart`, `star`, `check`, `cross`, `fire`, `bulb`, `bolt`, `clock`, `pin`, `bell`, `thumb`, `sparkle`, `up`, `down`, `question`, `exclaim`. Also `x`, `y` (shares of the frame; left out, it finds a free spot), `size`, `color` (`accent` or a hex colour) |
@@ -104,8 +110,11 @@ One JSON file describes a reel. Paths are relative to the file.
   (seconds into the scene) or `"on": "summit"` (as that word of `say` is spoken), and
   `"seconds"` for how long they stay. Left out, they arrive early in the scene and stay
   to its end.
-- **Where each sits.** A `stat` or a `quote` takes the middle of the frame, so that
-  scene's words and the captions go elsewhere. A `lowerThird` and a `cta` share one
+- **Where each sits.** A `stat`, `quote`, `chart`, `diagram` or `code` card takes the
+  middle of the frame, one per scene, so that scene's words and the captions go
+  elsewhere; the card fits itself into the space they leave. A card scene lasts long
+  enough for the card to build (a chart about 3 to 5 seconds, a diagram about a second
+  a step). A `lowerThird` and a `cta` share one
   place, under the middle and above the captions: one of them per scene. A `step` sits
   over the scene's `text`.
 - **A callout's `x` and `y` are on the picture**, not the frame, so the mark moves with

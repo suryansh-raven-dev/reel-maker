@@ -94,13 +94,20 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | "5 by 4" | `"shape": "5:4"` |
 | "2K", "1440p", "sharper" | `"size": "2k"` |
 | "cinematic", "film look", "devotional", "spiritual", "calm", "like a film" | `"look": "cinematic"` and `"fps": 24` (see "The cinematic look") |
+| "professional", "corporate", "clean", "for LinkedIn" | `"look": "clean"` (see "Named looks") |
+| "motion graphics", "flat", "explainer style", "colourful shapes" | `"look": "flat"` |
+| "loud", "punchy", "hype", "bold" | `"look": "bold"` |
+| "documentary", "serious", "history", "news style" | `"look": "documentary"` |
+| "old", "retro", "vintage", "nostalgic", "old film" | `"look": "vintage"` |
 | "start on the face, pull back", "move across the painting" | a `camera` move on that scene |
 | "petals", "floating dust", "no grain", "warmer" | `effects` |
 | "a shloka", "a verse", Sanskrit words on screen | `text` in Devanagari with `\n` between its lines, `"type": "serif"` |
 | gives a recording of their own voice | that scene's `voice`, with the words in `say` for captions (see "Voice, quiet and sounds") |
 | "Sanskrit", a shloka to be spoken | their own recording; `"language": "sa"` only if they accept the Hindi voice reading it |
 | "let it breathe", "a pause after the line", "slower" | `hold` |
-| "a bell", "a drone", "a flute here" | `sounds` |
+| "a bell", "a drone", "a flute here", "a whoosh", "a pop", "a ding", "typing sound", "a boom" | `sounds` |
+| "whooshes on the transitions", "sound design" | `"transitionSounds": true` |
+| "there's a hum", "it's noisy", "background noise", "a fan in the recording", "clean up the audio" | `"denoise": true` (see "Voice, quiet and sounds") |
 | "I'll make the pictures with AI", "write me image prompts", has no pictures for a painted or devotional reel | `art` on the reel and on each scene, then `--prompts` (see "Pictures from prompts") |
 | names their channel, handle, logo or colours | a `brand.json` beside the reel file, once (see "The channel's brand") |
 | "a thumbnail", "a cover with the title" | `cover` |
@@ -115,6 +122,9 @@ motion, transition and caption style, and the run. Never ask them to edit a file
 | introduces a person or a place, "put her name on screen" | `lowerThird` |
 | "3 steps", "5 tips", any numbered list | `step` with `of` on each of those scenes |
 | a figure the reel turns on ("72 percent", "3 times faster") | a `stat` scene |
+| several figures to compare, a trend over time, "a graph", "a bar chart" | a `chart` scene (`bar` to compare, `line` for change over time) |
+| a process, "how it works", "the steps", a cycle | a `diagram` scene (`"loop": true` for a cycle) |
+| code, a command, a formula written out, "show the snippet" | a `code` scene |
 | a quotation | a `quote` scene |
 | "a follow button", "ask them to subscribe", "like and save" | `cta` on the last scene, or `"cta"` in the brand's `endCard` |
 | "a heart when I say love", "an emoji there" | `icons`, each `on` its word |
@@ -162,6 +172,29 @@ keep `plain` (the default) for explainers.
 - **Pace.** Give a verse time: a silent scene of 4 to 6 seconds, then the meaning. Do
   not hold one still picture past 6.5 seconds without a camera move.
 - With grain on, the file's rate is capped so it stays a sensible size.
+
+
+## Named looks
+
+Each look sets colours, the caption style, type, transitions, word animation and effects
+together, so a reel reads as one design. Pick by what the reel is for; the reel file's
+own `theme`, `captions`, `type` and `effects` still win, and a brand's theme wins too.
+
+| Look | Feels | Made of |
+|---|---|---|
+| `plain` | neutral (the default) | the theme as set, soft moving lights behind words |
+| `cinematic` | edited, reflective | see above |
+| `clean` | calm, professional | navy, a slow grid behind words, a caption bar, gentle fades and rises |
+| `flat` | flat motion graphics | one solid colour, drifting flat shapes, boxed captions, slides and pops |
+| `bold` | loud, high energy | black to purple, pink accent, dark edges, pop captions, zooms |
+| `documentary` | serious, factual | grey, a cool grade, light grain, serif, plain captions, dissolves |
+| `vintage` | old, nostalgic | warm brown, gold grade, heavy grain, dust, typewriter captions and words |
+
+- **Try another look without editing the file:** `--look flat` with `--draft`. Show the
+  user two drafts when they cannot choose.
+- **`effects.backdrop`** sets what moves behind a scene with no picture: `lights`,
+  `grid` or `shapes`, in any look.
+- The check proves a look changed the picture; a look that changes nothing fails.
 
 ## The channel's brand
 
@@ -284,6 +317,9 @@ picture do not; one or two a scene, never all at once. Fields and values are in
 | Step number | `step` | a numbered list: the number over the words, and how far along |
 | Counting number | `stat` | one figure, counting up, with what it measures and a bar when it is a share |
 | Quote card | `quote` | a quotation and who said it |
+| Chart | `chart` | bars that rise one after another, or a line that draws itself; one value can be highlighted |
+| Diagram | `diagram` | 2 to 5 boxes that appear in order, joined by arrows; a loop for a cycle |
+| Code card | `code` | lines of code that appear one by one, coloured, with lines highlighted at the end |
 | Call to action | `cta` | a follow, subscribe, like, share, save or comment button that is tapped on screen |
 | Icon pop | `icons` | a built-in icon or an emoji that pops in on a word |
 | Split | `split` | two pictures or clips at once: stacked, side by side, or one small in a corner |
@@ -295,8 +331,14 @@ picture do not; one or two a scene, never all at once. Fields and values are in
 - **Time a graphic to the voice** with `"on": "word"`: it arrives as that word is spoken.
 - **A numbered list**: give every step scene `"step": { "n": 2, "of": 5 }` and drop the
   "2." from its `text`.
-- **A `stat` or a `quote` is a scene of its own**; it may have a picture behind it, which
-  is darkened. Say the figure in `say` as words ("seventy two percent").
+- **A `stat`, `quote`, `chart`, `diagram` or `code` card is a scene of its own**, one per
+  scene; it may have a picture behind it, which is darkened. Say the figure in `say` as
+  words ("seventy two percent"), and let the voice say what the chart shows ("short
+  videos are watched far more") rather than read every bar.
+- **Charts need true numbers.** Use figures the user gave or a source they name; never
+  make up data. Say where a figure comes from in `say` or the post's description.
+- **Code cards** are for a few lines a viewer can read in seconds: 48 characters a line
+  at most, 14 lines; cut the rest. `highlight` the line the voice talks about.
 - **The opener delays the hook.** Use it only when the user asks for their logo first,
   and keep it at its 1.6 seconds.
 - **A button's word is English**: for another language set `text`
@@ -353,12 +395,24 @@ writes the prompts; it makes no pictures and calls no image service.
   the skill; `"file"` takes their own sound, or one found with `find.mjs --kind sound`.
   `volume` (default 0.6) and `seconds` shape it. Sounds are not lowered under the voice:
   put a bell in a silent scene or in a hold, and keep a drone under a voice at 0.25 or
-  less. The built-in sounds are simple, made from pure tones; say so, and offer a found
-  or recorded one when they matter.
+  less. Short effects are built in too: `whoosh`, `pop`, `click`, `ding`, `rise` (builds
+  to a moment: put it before the reveal with a negative `offset`), `boom`, `tick` and
+  `typing`. They are made on the computer from tones and noise, so there is nothing to
+  credit; they are simple, so offer a found or recorded one when a sound matters.
+  `"transitionSounds": true` puts a soft whoosh on every transition that moves the picture.
+  Use effects sparingly: one or two a reel, plus transition whooshes, is plenty.
+- **Background noise.** `"denoise": true` takes hiss, hum, a fan or traffic out of their
+  recordings and out of a clip's own sound (`clipSound`, `speech`), on the whole reel or
+  one scene; a number from 0.1 to 1 sets the strength (true is 0.6; go higher only for a
+  very noisy recording, as it can make a voice thinner). The noise level is measured in
+  the recording, and the check reports it before and after. Offer it when they say the
+  recording was made in a noisy place, or when you notice the noise in `--plan` output.
 
 ## Finding media
 
-`find.mjs` searches Openverse and Wikimedia Commons: free, no account, no key. For music
+`find.mjs` searches Openverse, Wikimedia Commons, NASA's image and video library, and
+the Internet Archive's public-domain and Creative Commons films: free, no account, no
+key. NASA and the Internet Archive bring real science, space and historical footage. For music
 it lists composed tracks first (mostly Jamendo, through Openverse) and also searches
 Free Music Archive through the Internet Archive's copy of it. It keeps only licences
 that allow a public, edited video. A library that needs a sign-in or a key (YouTube
@@ -376,7 +430,9 @@ downloads the track there themself and it is used as their own file.
 4. Take the approved ones into the reel's media folder:
    `node ${CLAUDE_SKILL_DIR}/scripts/find.mjs --take "<search folder>" --pick 1,3 --out <media folder>`
    Credits are recorded beside the files, and the reel writes them to `<name>-credits.txt`.
-5. Say what the licences ask, once: "credit the author" means the credits go in the
+5. Say what each `note:` line asks (NASA's media may not carry the NASA logo or suggest
+   NASA endorses the reel; an archive film is often long, so cut the moment with
+   `mediaStart` and `mediaEnd`). Say what the licences ask, once: "credit the author" means the credits go in the
    post's description; "share-alike" means the reel is shared under the same licence.
    If the user wants no conditions, search again with `--licence free`.
 

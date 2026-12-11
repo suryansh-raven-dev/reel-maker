@@ -1,5 +1,29 @@
 # Changes
 
+## 1.11.0
+
+More to work with.
+
+- **More free footage** (`find.mjs`): NASA's image and video library and the Internet
+  Archive's public-domain and Creative Commons films are searched alongside Openverse and
+  Wikimedia Commons. Each result carries what its source asks (NASA: no logo, no
+  endorsement; a long film: cut the moment you want), and the credits keep it.
+- **Named looks**: `clean`, `flat`, `bold`, `documentary` and `vintage` join `plain` and
+  `cinematic`. Each sets colours, caption style, type, transitions, word animation and
+  effects together; the reel's own settings still win. `--look` tries one without
+  editing the file. `effects.backdrop` (`lights`, `grid`, `shapes`) sets what moves
+  behind words with no picture.
+- **Chart, diagram and code scenes** (`chart`, `diagram`, `code`): bars that rise one
+  after another or a line that draws itself, with a highlighted value; boxes that appear
+  in order joined by arrows, with an optional loop; a code card whose lines appear one by
+  one, coloured by kind, with lines highlighted. Each fits between the words and the
+  captions in every shape, and the check proves it drew.
+- **Clean-up** (`denoise`, new sounds, `transitionSounds`): background noise is taken
+  out of a recording or a clip's sound, set to the noise level measured in it, and the
+  check reports the level before and after. Eight short effects are built in (whoosh,
+  pop, click, ding, rise, boom, tick, typing), and a whoosh can go on every transition
+  that moves the picture.
+
 ## 1.10.0
 
 Someone talking.

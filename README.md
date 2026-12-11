@@ -189,6 +189,12 @@ The agent will:
 | "5 by 4" | 5:4 |
 | "2K" / "sharper" | short side 1440 instead of 1080 |
 | "cinematic" / "devotional" / "like a film" | the cinematic look: glow, grain, warm grade, dust, serif type, slow dissolves; 24 frames a second |
+| "professional" / "motion graphics style" / "loud and punchy" / "documentary" / "vintage" | a named look: colours, captions, type, transitions and effects chosen together |
+| "show these numbers as a chart" | bars that rise one by one, or a line that draws itself |
+| "show how it works" / "the steps" | a diagram: boxes that appear in order, joined by arrows |
+| "show this code" | a code card, lines typed in, the line that matters highlighted |
+| "there's background noise" / "clean up my audio" | hiss, hum and fan noise taken out of your recording or clip |
+| "a whoosh on the transitions" / "a pop when the number lands" | sound effects, made on your computer |
 | "start on the face and pull back" | a camera move on that scene |
 | "with petals" / "no grain" / "warmer" | that part of the look changed |
 | "use my recording for the verse" + a file | your voice on that scene, captions from the words you give |
@@ -232,8 +238,10 @@ made to be read small, in place of a plain frame.
 
 ## Finding pictures, clips and music
 
-When you have no media for a scene, the agent can look in **Openverse** and **Wikimedia
-Commons**. Both are free and need no account or key. For music it lists composed tracks
+When you have no media for a scene, the agent can look in **Openverse**, **Wikimedia
+Commons**, **NASA's image and video library** and the **Internet Archive's** public-domain
+and Creative Commons films (real space, science and historical footage). All are free and
+need no account or key. For music it lists composed tracks
 first, mostly from **Jamendo**, and also searches **Free Music Archive** through the
 Internet Archive's copy of it.
 
@@ -294,14 +302,17 @@ on music.
 | **Pictures that move** | zoom in, zoom out, pan four ways, drift. |
 | **Twelve transitions** | cut, fade, dissolve, slide four ways, zoom, blur, wipe, iris, flash. Each scene can set how long its transition lasts. |
 | **A cinematic look** | soft glow, darkened edges, film grain, a warm grade, floating dust or petals. Each part can be tuned or switched off. |
+| **Seven named looks** | plain, cinematic, clean (professional), flat (motion graphics), bold, documentary and vintage: each sets colours, caption style, type, transitions and effects together. Try another with one word. |
 | **Camera moves you aim** | start on a face and pull back to the whole painting, or travel from one point to another. |
 | **Serif and Sanskrit type** | a serif for Latin words and Tiro Devanagari for shlokas, both included. A verse keeps its line breaks. |
 | **Words on screen** | rise, pop, type or fade in. |
 | **Your own voice** | a recording per scene instead of the made voice, with captions timed to it by line. |
 | **Quiet and sounds** | a hold after a line, and a bell, a drone or your own sound at any moment. |
+| **Sound effects** | whoosh, pop, click, ding, rise, boom, tick and typing, made on your computer (nothing to credit), and an optional whoosh on every moving transition. |
+| **Background noise out** | hiss, hum, a fan or traffic taken out of your recording or a clip's sound, set to the noise measured in it; the check reports the level before and after. |
 | **Prompts for AI pictures** | one prompt per scene, all sharing one style line and fixed descriptions of who returns. You make the pictures in any image tool. |
 | **Music** | your own track, lowered under the voice and faded out at the end. Scene changes can land on its beat. |
-| **Finds media for you** | searches free libraries (Openverse, Wikimedia Commons, Free Music Archive) for pictures, clips, music and short sounds, and writes the credits. |
+| **Finds media for you** | searches free libraries (Openverse, Wikimedia Commons, NASA, the Internet Archive's films, Free Music Archive) for pictures, clips, music and short sounds, and writes the credits. |
 | **Your brand on every reel** | logo, handle, colours, captions, look and voice saved once; a watermark and an end card on each reel. |
 | **A designed cover** | one picture from the reel under a large title, made to be read small. |
 | **Drafts and quick changes** | a small draft in seconds, one scene alone, and voices reused when the words did not change. |
@@ -315,6 +326,7 @@ on music.
 | **Two voices** | a second voice for chosen scenes, for a question and an answer. |
 | **Stressed words** | a word you choose takes your accent colour, in captions and on screen. |
 | **Motion graphics** | callouts drawn on the picture, name straps, step numbers, counting numbers, quote cards, tapped buttons, icon and emoji pops, split screens, and a logo opener. Each can arrive on a spoken word. |
+| **Charts, diagrams and code** | bar and line charts that build up, step diagrams joined by arrows (a loop for a cycle), and code cards with coloured, highlighted lines, for explainers. Each fits itself between the words and the captions in every shape. |
 | **Clear of the apps' buttons** | on a vertical reel, captions, words and graphics are kept out of the top, bottom and right-hand strips where Shorts, Reels and TikTok draw their own buttons, and the reel is refused if one sits there. |
 | **Notes on the script** | the plan flags a long or greeting opening, a first scene with no words, too many words on screen, a scene that drags. |
 | **Asks when it is short** | before making anything it says what the reel lacks, so the agent can ask you. |
@@ -343,6 +355,12 @@ on music.
   the start); your agent reads the transcript and picks.
 - Tidying cuts on the words' times, so a jump can be seen in the picture and a cut heard
   over steady background sound. It suits a person talking to camera.
+- Noise clean-up removes steady noise (hiss, hum, a fan) well, and a passing car or a
+  voice in the next room less well. A strong setting can make a voice sound thinner.
+- Charts are bar and line only, drawn from numbers you give; no pie charts, maps or
+  tables. Code cards colour by simple rules, not a full language reader.
+- The built-in sound effects are made from tones and noise: clear and free, but simple
+  next to a recorded effect.
 - The face finder needs a face turned to the camera; otherwise the picture stays centred.
 - A change re-makes the picture. A draft and a single scene are the quick ways to look.
 - Cuts on the beat need music with a steady pulse. The beat is measured from the music;
@@ -416,7 +434,7 @@ on music.
 | edge-tts (through `uv`) | free neural voices: the Indian languages everywhere, and English on Windows and Linux |
 | faster-whisper (through `uv`) | listens to a clip on your computer: captions from what is said, tidying, long recordings into clips (MIT licence) |
 | OpenCV (through `uv`) | finds the speaker's face to keep it in the frame (Apache licence) |
-| Openverse, Wikimedia Commons, Internet Archive | free libraries the search tool looks in; no account or key |
+| Openverse, Wikimedia Commons, NASA, Internet Archive | free libraries the search tool looks in; no account or key |
 
 ## How it is put together
 
