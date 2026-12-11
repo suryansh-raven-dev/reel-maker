@@ -143,6 +143,26 @@ jobs:
           foreach ($need in "opening line is", "opens with a greeting", "first scene shows no words", "ends with no words") {
             if (-not ($o -match [regex]::Escape($need))) { throw "the plan did not note: $need" }
           }
+      - name: "Someone talking: captions from speech, tidy, face, a long recording into clips"
+        shell: pwsh
+        run: |
+          node --test reel-maker/selftest/speech.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "the speech helpers failed their tests" }
+          node reel-maker/selftest/talk.mjs
+          if ($LASTEXITCODE -ne 0) { throw "the talking clip was not made" }
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/reel-talk.json --draft --work work-talk --out talk.mp4
+          $o
+          if ($LASTEXITCODE -ne 0) { throw "the talking reel failed" }
+          foreach ($need in "is captioned from the clip's own speech", "tidied:", "morning walks") {
+            if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
+          }
+          node reel-maker/scripts/clips.mjs reel-maker/selftest/media/speaking.mp4 --work work-clips
+          if ($LASTEXITCODE -ne 0) { throw "the long recording was not written out" }
+          if (-not (Test-Path reel-maker/selftest/media/speaking-transcript.md)) { throw "no transcript was written" }
+          '{"reel":{"captions":{"style":"pop"},"tidy":true},"picks":[{"name":"walks","from":1,"to":2,"text":"Morning walks"}]}' | Set-Content picks.json
+          node reel-maker/scripts/clips.mjs reel-maker/selftest/media/speaking.mp4 --make picks.json --draft --work work-clips
+          if ($LASTEXITCODE -ne 0) { throw "the clip from the long recording failed" }
+          if (-not (Test-Path clips/walks-draft.mp4)) { throw "the clip is missing" }
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes

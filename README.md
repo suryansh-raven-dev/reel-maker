@@ -166,6 +166,10 @@ The agent will:
 | "for Reels and for the feed" | the same reel in 9:16 and 1:1, in one go |
 | "make one for each of these ten tips" | a series of matching reels |
 | "keep the clip's own sound" | the clip's sound stays, at the level of the voice |
+| "caption what I say in this clip" | the clip is listened to and captioned word by word with what you say |
+| "cut the pauses and ums" | silences and fillers cut out of your talking clip, the rest joined |
+| "keep my face in the frame" | a wide clip in a tall reel follows your face instead of showing the middle |
+| "turn this talk into Shorts" + a long recording | a transcript with the best moments marked, then one reel per moment you pick |
 | "slow motion" / "speed it up" / "cut the clip at 4 seconds" | the clip slowed, sped up or cut |
 | "two voices" / "a conversation" | a second voice on the scenes you choose |
 | "make the word 'water' stand out" | that word in your accent colour, in captions and on screen |
@@ -304,6 +308,10 @@ on music.
 | **Several shapes at once** | one run, one file per shape. |
 | **A series** | many matching reels from one template and a list. |
 | **Your clips, your way** | keep a clip's own sound, slow it down, speed it up, cut where it ends. |
+| **Captions from your own speech** | a clip of you talking is listened to on your computer and captioned word by word, in any caption style. Free, nothing sent out. |
+| **Tidy a talking clip** | silences and "um"s cut out, the rest joined, captions kept in step. |
+| **Your face in the frame** | a wide clip in a tall reel finds your face and follows it. |
+| **A long recording into Shorts** | a talk, webinar or podcast is listened to, written out as numbered sentences with the best moments marked, and cut into one reel per moment, each on sentence edges. |
 | **Two voices** | a second voice for chosen scenes, for a question and an answer. |
 | **Stressed words** | a word you choose takes your accent colour, in captions and on screen. |
 | **Motion graphics** | callouts drawn on the picture, name straps, step numbers, counting numbers, quote cards, tapped buttons, icon and emoji pops, split screens, and a logo opener. Each can arrive on a spoken word. |
@@ -329,8 +337,13 @@ on music.
 - One caption style per reel. Six spoken languages: English, Hindi, Hinglish, Telugu,
   Tamil, Malayalam. Sanskrit is shown in its own type, and spoken only from your recording.
 - No offline voice on Windows or Linux: the voice there needs internet.
-- Speech inside your own clip gets no captions. Its sound can be kept, but the words are
-  not written out.
+- Listening to a clip is exact on clear speech in one language. Music under the voice,
+  people talking over each other or rare names make the captions less exact: look at the
+  draft. Moments for a long recording are suggested by simple rules (length, a hook at
+  the start); your agent reads the transcript and picks.
+- Tidying cuts on the words' times, so a jump can be seen in the picture and a cut heard
+  over steady background sound. It suits a person talking to camera.
+- The face finder needs a face turned to the camera; otherwise the picture stays centred.
 - A change re-makes the picture. A draft and a single scene are the quick ways to look.
 - Cuts on the beat need music with a steady pulse. The beat is measured from the music;
   the tool does not listen to how the result feels.
@@ -345,7 +358,8 @@ on music.
   the second each line starts when one drifts.
 - The built-in bell and drone are simple tones. A real bell or flute is found with the
   search, or is your own file.
-- A camera move is aimed by the agent looking at the picture; it does not find faces by itself.
+- A camera move is aimed by the agent looking at the picture. Only `"focus": "face"` on a
+  video finds a face by itself.
 - A callout is aimed the same way, and does not follow something that moves in a video:
   it stays where it is put.
 - The strips kept clear of the apps' buttons are the margins most published measurements
@@ -400,6 +414,8 @@ on music.
 | ffmpeg | reads your pictures and clips, encodes the video, mixes the sound |
 | A Mac's own voices | English voice-over, made on the computer |
 | edge-tts (through `uv`) | free neural voices: the Indian languages everywhere, and English on Windows and Linux |
+| faster-whisper (through `uv`) | listens to a clip on your computer: captions from what is said, tidying, long recordings into clips (MIT licence) |
+| OpenCV (through `uv`) | finds the speaker's face to keep it in the frame (Apache licence) |
 | Openverse, Wikimedia Commons, Internet Archive | free libraries the search tool looks in; no account or key |
 
 ## How it is put together
@@ -432,6 +448,8 @@ reel-maker/
 │   ├── scripts/
 │   │   ├── make.mjs                  plan, voice, draw, encode, mix, check
 │   │   ├── series.mjs                many reels from one template
+│   │   ├── clips.mjs                 a long recording into short clips
+│   │   ├── hear.py, faces.py         listening to a clip, finding a face
 │   │   ├── setup.sh, setup.ps1       installs what the computer is missing
 │   │   ├── find.mjs                  search and take free media
 │   │   ├── check.mjs                 the check every reel must pass
@@ -439,7 +457,7 @@ reel-maker/
 │   │   ├── narrate_edge.py           free neural voices
 │   │   └── lib/                      timing rules, drawing page, HDR table, browser
 │   ├── assets/fonts/                 the serif and Sanskrit typefaces (open licence)
-│   └── selftest/                     test reels (English, Hindi, 2K, cinematic, a branded creator reel, a series, motion graphics)
+│   └── selftest/                     test reels (English, Hindi, 2K, cinematic, a branded creator reel, a series, motion graphics, a talking clip)
 ├── CHAT.md                           what an assistant in a chat app reads
 ├── chat/chat_video.py                the chat engine: one Python file
 └── examples/                         sample reels and their reel files

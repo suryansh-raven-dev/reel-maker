@@ -4,3 +4,4 @@ node_modules/
 .DS_Store
 reel-maker/selftest/creator/series-out/
 *.series.json
+__pycache__/

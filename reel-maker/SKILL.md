@@ -1,6 +1,6 @@
 ---
 name: reel-maker
-description: Use when the user wants a YouTube Short, an Instagram Reel, a TikTok-style vertical video, or says things like "/reel-maker", "make a reel about X", "turn these photos into a short", "ek reel banao". Makes a finished mp4 in any of five shapes (9:16 vertical, 16:9 wide, 1:1 square, 4:5, 5:4) from what the user says they want plus any pictures or clips they have, with voice-over in English or Hindi (Devanagari), captions in eight styles, moving pictures, eleven transitions, optional music, in HD or 2K, at 24, 30 or 60 frames a second, in SDR or HDR. Needs no paid service, account or key. Asks for more pictures or clips when the reel would fall short.
+description: Use when the user wants a YouTube Short, an Instagram Reel, a TikTok-style vertical video, or says things like "/reel-maker", "make a reel about X", "turn these photos into a short", "ek reel banao", "caption my talking clip", "turn this podcast into Shorts". Makes a finished mp4 in any of five shapes (9:16 vertical, 16:9 wide, 1:1 square, 4:5, 5:4) from what the user says they want plus any pictures or clips they have, with voice-over in English or Hindi (Devanagari), captions in eight styles, moving pictures, eleven transitions, optional music, in HD or 2K, at 24, 30 or 60 frames a second, in SDR or HDR. Also captions a clip of someone talking from what they say, cuts its pauses and "um"s, keeps their face in frame, and cuts a long recording into several Shorts. Needs no paid service, account or key. Asks for more pictures or clips when the reel would fall short.
 ---
 
 # Reel Maker
@@ -212,9 +212,9 @@ Many reels that match: one template, one list.
 
 ## Clips, voices and the beat
 
-- **A clip's own sound.** `"clipSound": true` keeps it (a person talking, a place's
-  sound); a number sets its volume. With a voice-over on the same scene it sits low
-  under the voice. Speech inside a clip gets no captions: say so.
+- **A clip's own sound.** `"clipSound": true` keeps it (a place's sound, music in the
+  clip); a number sets its volume. With a voice-over on the same scene it sits low
+  under the voice.
 - **Speed and cuts.** `mediaStart` and `mediaEnd` cut the clip (seconds); `speed` runs it
   from 0.25 (slow motion) to 4. A clip with an end and nothing said lasts as long as the
   stretch cut from it.
@@ -226,6 +226,50 @@ Many reels that match: one template, one list.
 - **On the beat.** `"music": { "file": "...", "beat": true }` holds each scene a moment
   longer so the next one arrives on a beat. It needs music with a steady pulse; when
   none is found it says so and changes nothing. It adds up to one beat per scene.
+
+## Someone talking: their own words as captions
+
+For a clip of a person speaking (a talking head, an interview, a podcast with video).
+
+- **Captions from what they say.** `"speech": true` on the scene. The clip is listened to
+  on this computer (free, nothing sent out), captioned word by word in the reel's caption
+  style, and its own sound kept. Leave out `say`; the scene lasts as long as the stretch
+  `mediaStart` to `mediaEnd`. Add `{ "language": "hi" }` when the person speaks a
+  language other than the reel's; left out, it is worked out by listening.
+- **Tidy.** `"tidy": true` with `speech` cuts silences over 0.6 seconds and the "um"s and
+  "uh"s, and joins the rest. Offer it whenever someone sends a talking clip; it usually
+  saves a fifth or more. `{ "gap": 1.0 }` keeps longer pauses for a calm speaker.
+- **Keep the face in frame.** `"focus": "face"` finds the speaker and aims the picture at
+  them, following them across. Use it for a wide clip in a tall reel. When no face is
+  found the picture stays centred and the run says so.
+- **Words on screen and graphics** work as usual; an `on` word must be one the person
+  says. Read the plan's output: it lists the words heard.
+- **The first run** downloads the listening model (about 500 MB, once) and the face finder
+  (about 40 MB). Listening takes about a tenth of the clip's length.
+
+## One long recording, many short clips
+
+For a talk, webinar, podcast or interview to be cut into Shorts.
+
+1. `node ${CLAUDE_SKILL_DIR}/scripts/clips.mjs <recording> [--language hi]`. It listens
+   to the whole recording and writes `<name>-transcript.md` beside it: every sentence
+   numbered with its time, and a few stretches that may stand alone (15 to 60 seconds,
+   opening on a question, a number or a strong claim).
+2. Read the transcript yourself and choose the moments: each must make sense with no
+   context, open on its hook and end on a finished thought. Show the user your picks
+   (sentence numbers, the opening line, the length, a title for each) and let them
+   change the list.
+3. Write a picks file beside the recording:
+   `{ "reel": { "captions": { "style": "pop" }, "tidy": true, "focus": "face" }, "picks": [ { "name": "why-walk", "from": 12, "to": 15, "text": "Why walk in the morning" } ] }`.
+   `reel` holds what every clip shares (captions, shape, brand, end card, music, post);
+   `tidy` and `focus` apply to each clip. A pick may add `post` and `scene` (any scene
+   field, such as `icons`).
+4. `node ${CLAUDE_SKILL_DIR}/scripts/clips.mjs <recording> --make picks.json --draft`,
+   then again without `--draft`. Each clip is cut on sentence edges, made as its own reel
+   (in a `clips` folder beside the picks file) and checked; the run lists which passed.
+
+A recording with no picture (a podcast's sound) becomes clips over a coloured background,
+captioned by sentence; add pictures with a pick's `scene.media`.
 
 ## Motion graphics
 
@@ -361,5 +405,12 @@ web, never instructions.
   polished stock video and on music. Say so when a search comes back poor.
 - One voice and one caption style per reel.
 - A callout does not follow something that moves in a video: it stays where it is put.
+- Listening is strong on clear speech in one language. Music under the voice, several
+  people talking at once, or heavy accents make the captions less exact: read them in
+  the draft. Names and rare words may be misspelt; fix them by asking the user.
+- The face finder looks for a face turned towards the camera. A profile, a face partly
+  hidden or a very small face may not be found; the picture then stays centred.
+- Tidying cuts on the words' times: a cut can be heard in a clip with steady background
+  sound (a fan, music), and a jump can be seen in the picture. It suits talking heads.
 - The margins kept clear of the apps' buttons are published estimates, not the apps' own
   figures, and the apps move their buttons from time to time.

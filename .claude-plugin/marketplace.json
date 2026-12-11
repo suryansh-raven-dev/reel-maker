@@ -8,8 +8,8 @@
     {
       "name": "reel-maker",
       "source": "./reel-maker",
-      "version": "1.9.0",
-      "description": "Makes reels and Shorts from what you say: voice-over in English and five Indian languages, captions, motion graphics, a cinematic look, your brand on every reel, drafts and series. Nothing paid.",
+      "version": "1.10.0",
+      "description": "Makes reels and Shorts from what you say: voice-over in English and five Indian languages, captions (also from a clip's own speech), long recordings cut into Shorts, motion graphics, a cinematic look, your brand on every reel, drafts and series. Nothing paid.",
       "license": "MIT",
       "keywords": ["reels", "shorts", "video", "captions", "voiceover", "hindi"]
     }

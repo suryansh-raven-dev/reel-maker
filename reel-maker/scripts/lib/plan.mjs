@@ -188,7 +188,7 @@ export function specProblems(spec, base, { pending = false } = {}) {
     if (x.at !== undefined && !(typeof x.at === "number" && x.at >= 0)) out.push(`${tag}: "at" is seconds into the scene`);
     if (x.on !== undefined) {
       if (typeof x.on !== "string" || !x.on.trim()) out.push(`${tag}: "on" is a word from the scene's "say"; the graphic arrives as that word is spoken`);
-      else if (!s || !s.say || wordIndex(s.say, x.on) < 0) out.push(`${tag}: "on": "${x.on}" is not a word in this scene's "say"`);
+      else if (s?.speech) { /* the words are known only once the clip is heard: make.mjs checks then */ } else if (!s || !s.say || wordIndex(s.say, x.on) < 0) out.push(`${tag}: "on": "${x.on}" is not a word in this scene's "say"`);
       if (x.at !== undefined) out.push(`${tag}: give "at" (seconds) or "on" (a spoken word), not both`);
     }
     if (x.seconds !== undefined && !(typeof x.seconds === "number" && x.seconds >= 0.6 && x.seconds <= 30)) out.push(`${tag}: seconds is how long it stays, from 0.6 to 30`);
@@ -271,7 +271,7 @@ export function specProblems(spec, base, { pending = false } = {}) {
     if (!s.id || !/^[a-z0-9][a-z0-9-]*$/.test(s.id)) out.push(`${name}: give it an "id" of small letters, digits and dashes`);
     else if (ids.has(s.id)) out.push(`${name}: the id is used twice`);
     ids.add(s.id);
-    if (!s.say && !s.text && !s.voice && !s.stat && !s.quote) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text", "stat" or "quote")`);
+    if (!s.say && !s.text && !s.voice && !s.stat && !s.quote && !s.speech) out.push(`${name}: it has nothing to say ("say") and nothing to show ("text", "stat" or "quote")`);
     if (s.voice !== undefined) {
       // The person's own recording for this scene. Its words ("say") are only for the captions, in any script.
       if (typeof s.voice !== "string" || /^[a-z]+:\/\//i.test(s.voice)) out.push(`${name}: voice is a recording on this computer, such as "voice/verse.m4a"`);
@@ -290,7 +290,7 @@ export function specProblems(spec, base, { pending = false } = {}) {
     else if (s.id === "end-card" && spec.endCard) out.push(`${name}: the id "end-card" is taken by the end card`);
     if (s.id === "opener" && spec.opener && !s.opener) out.push(`${name}: the id "opener" is taken by the opener`);
     // Motion graphics.
-    const textAt = s.text ? s.textPosition || "top" : null, capMiddle = spec.captions?.position === "middle" && (spec.captions?.style || "karaoke") !== "none" && (s.say || s.voice);
+    const textAt = s.text ? s.textPosition || "top" : null, capMiddle = spec.captions?.position === "middle" && (spec.captions?.style || "karaoke") !== "none" && (s.say || s.voice || s.speech);
     if (s.callouts !== undefined) {
       if (!Array.isArray(s.callouts) || !s.callouts.length || s.callouts.length > 4) out.push(`${name}: callouts is a list of 1 to 4: [{ "shape": "circle", "x": 0.6, "y": 0.4, "label": "The summit" }]`);
       else s.callouts.forEach((c, k) => {
@@ -387,6 +387,32 @@ export function specProblems(spec, base, { pending = false } = {}) {
     if (s.speed !== undefined) {
       if (!(typeof s.speed === "number" && s.speed >= SPEED_RANGE[0] && s.speed <= SPEED_RANGE[1])) out.push(`${name}: speed is from ${SPEED_RANGE[0]} (slow motion) to ${SPEED_RANGE[1]} (fast), 1 is as filmed`);
       if (!isClip) out.push(`${name}: speed is for a video clip; this scene has no video`);
+    }
+    // A clip of someone talking: its own speech is heard, and the captions are what was said.
+    if (s.speech !== undefined) {
+      if (s.speech !== true && !(s.speech && typeof s.speech === "object" && !Array.isArray(s.speech))) out.push(`${name}: speech is true (caption what the clip's speaker says), or { "language": "hi" }`);
+      else if (typeof s.speech === "object" && s.speech.language !== undefined && !/^[a-z]{2,3}$/.test(String(s.speech.language))) out.push(`${name}: speech.language is a language code such as "en", "hi" or "ta"; left out, the language is worked out by listening`);
+      if (typeof s.speech === "object" && s.speech.model !== undefined && !["tiny", "base", "small", "medium", "large-v3"].includes(s.speech.model)) out.push(`${name}: speech.model is "tiny", "base", "small" (default), "medium" or "large-v3": bigger hears better and takes longer`);
+      if (!isClip) out.push(`${name}: speech captions what a video clip's speaker says; this scene has no video`);
+      if (s.say || s.voice || s.speaker) out.push(`${name}: a scene with speech takes its words from the clip; leave out "say", "voice" and "speaker"`);
+      if (s.speed !== undefined && s.speed !== 1) out.push(`${name}: a clip of someone talking plays at its own speed; leave out "speed"`);
+      if (s.seconds !== undefined) out.push(`${name}: a scene with speech lasts as long as its clip; cut it with "mediaStart" and "mediaEnd", not "seconds"`);
+      if (s.clipSound === false) out.push(`${name}: a scene with speech keeps the clip's sound; leave out "clipSound": false`);
+    }
+    if (s.tidy !== undefined) {
+      const t = s.tidy;
+      if (t !== true && !(t && typeof t === "object" && !Array.isArray(t))) out.push(`${name}: tidy is true (cut the silences and the ums), or { "gap": 0.6, "fillers": false }`);
+      else if (typeof t === "object") {
+        if (t.gap !== undefined && !(typeof t.gap === "number" && t.gap >= 0.2 && t.gap <= 3)) out.push(`${name}: tidy.gap is the longest pause to keep, in seconds, from 0.2 to 3`);
+        if (t.fillers !== undefined && typeof t.fillers !== "boolean") out.push(`${name}: tidy.fillers is true (cut "um" and "uh") or false`);
+      }
+      if (!s.speech) out.push(`${name}: tidy cuts the silences out of someone talking; it needs "speech": true`);
+    }
+    if (s.focus !== undefined) {
+      if (s.focus !== "face") out.push(`${name}: focus is "face" (keep the speaker's face in the frame)`);
+      if (!isClip) out.push(`${name}: focus finds a face in a video clip; this scene has no video`);
+      if (s.camera !== undefined) out.push(`${name}: focus places the picture by itself; leave out "camera"`);
+      if (s.split !== undefined) out.push(`${name}: a scene split in two has no focus; each picture fills its half`);
     }
     for (const k of ["mediaStart", "mediaEnd"]) if (s[k] !== undefined && !(typeof s[k] === "number" && s[k] >= 0)) out.push(`${name}: ${k} is seconds into the clip`);
     if (s.mediaEnd !== undefined) {
@@ -505,7 +531,7 @@ export function artPrompts(spec, timeline) {
   const band = { top: "the top third", middle: "the middle", bottom: "the bottom third" };
   return spec.scenes.map((s, i) => ({ s, t: timeline.scenes[i] })).filter(({ s }) => s.art).map(({ s, t }) => {
     const subject = s.art.trim().replace(/\{([^}]*)\}/g, (_, k) => { const [who, ...rest] = a.subjects[k].split(","); return rest.length ? `${who.trim()} (${rest.join(",").trim()})` : who.trim(); }).replace(/[.\s]+$/, "");
-    const quiet = [...new Set([s.text ? band[t.textPosition] : null, (s.say || s.voice) && captions ? band[captions] : null].filter(Boolean))];
+    const quiet = [...new Set([s.text ? band[t.textPosition] : null, (s.say || s.voice || s.speech) && captions ? band[captions] : null].filter(Boolean))];
     const zoom = t.camera ? Math.max(t.camera.from.zoom, t.camera.to.zoom) : 1.2;
     const need = { w: frame.W, h: frame.H };
     const lines = [`${subject}.`, `${a.style.trim().replace(/[.\s]+$/, "")}.`, `${kindWord[0].toUpperCase()}${kindWord.slice(1)} picture, ${shape}.`];
@@ -524,7 +550,10 @@ export function buildTimeline(spec, narration, beat) {
   const pre = spec.scenes.map((s, i) => {
     const voiced = narration?.[s.id];
     const spoken = !!(s.say || s.voice);
-    const audioMs = spoken ? (voiced ? voiced.ms : estimateMs(s.say || "", spec.language || "en")) : 0;
+    // A clip of someone talking lasts as long as the stretch of it that is used, and its
+    // words (heard from the clip) sit on the clip's own clock: no lead-in, no tail.
+    const speech = !!s.speech;
+    const audioMs = speech && voiced ? voiced.ms : spoken ? (voiced ? voiced.ms : estimateMs(s.say || "", spec.language || "en")) : 0;
     // A hold is quiet time after the voice, so a line can land before the next one starts.
     const hold = spoken ? Math.round((s.hold ?? spec.hold ?? look.hold) * 1000) : 0;
     // A clip that was given an end, with nothing said, runs for the stretch cut from it.
@@ -533,8 +562,8 @@ export function buildTimeline(spec, narration, beat) {
     const card = s.quote ? Math.min(8, Math.max(3.5, words(s.quote.text).length * 0.38 + 1.6)) : s.stat ? 3.6 : SILENT_MS / 1000;
     // A button needs time to land and be tapped, and a number time to count and be read.
     const floor = s.cta && !s.endCard ? 3000 : s.stat ? 3000 : 0;
-    const dur = Math.max(floor, spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || card) * 1000));
-    return { voiced, spoken, audioMs, hold, dur, pad: 0, transition: i === 0 ? "cut" : s.transition || look.transition };
+    const dur = Math.max(floor, speech && voiced ? Math.max(1200, voiced.ms) : spoken ? LEAD_MS + audioMs + TAIL_MS + hold : cut ?? Math.round((s.seconds || card) * 1000));
+    return { voiced, spoken, speech, audioMs, hold, dur, pad: 0, transition: i === 0 ? "cut" : s.transition || look.transition };
   });
   pre.forEach((p, i) => {
     const s = spec.scenes[i];
@@ -562,24 +591,25 @@ export function buildTimeline(spec, narration, beat) {
   let at = 0;
   const frame = frameOf(spec);
   const scenes = spec.scenes.map((s, i) => {
-    const { voiced, spoken, audioMs, hold, dur, transition, transitionMs, pad } = pre[i];
+    const { voiced, spoken, speech, audioMs, hold, dur, transition, transitionMs, pad } = pre[i];
+    const lead = speech ? 0 : LEAD_MS, said = speech ? (voiced?.words || []).map((w) => w.text).join(" ") : s.say;
     // When a graphic arrives and leaves, in milliseconds into its scene: at its "at", or
     // as its "on" word is spoken; it stays for its "seconds", or to the scene's end.
     const span = (x, defAt, defSecs, need = 800) => {
       let a = Math.round((x.at ?? defAt) * 1000);
-      if (x.on) { const k = wordIndex(s.say, x.on), w = voiced?.words?.[k]; a = LEAD_MS + (w ? w.ms : Math.round((Math.max(0, k) / Math.max(1, words(s.say).length)) * audioMs)); }
+      if (x.on) { const k = wordIndex(said, x.on), w = voiced?.words?.[k]; a = lead + (w ? w.ms : Math.round((Math.max(0, k) / Math.max(1, words(said).length)) * audioMs)); }
       a = Math.max(0, Math.min(a, dur - need));
       const secs = x.seconds ?? defSecs;
       return { at: a, end: secs ? Math.min(dur, a + Math.round(secs * 1000)) : dur };
     };
     const cta = s.cta ? (typeof s.cta === "string" ? { kind: s.cta } : s.cta) : null, step = s.step ? (typeof s.step === "number" ? { n: s.step } : s.step) : null;
     const scene = {
-      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, beatPad: pad, own: !!s.voice, speaker: s.speaker || null, voiceAt: spoken ? at + LEAD_MS : null,
+      id: s.id, index: i, start: at, dur, end: at + dur, audioMs, hold, beatPad: pad, own: !!s.voice, speech, speaker: s.speaker || null, voiceAt: spoken ? at + LEAD_MS : speech ? at : null,
       say: s.say || "", text: s.text || "", textStress: s.textStress || [], endCard: !!s.endCard, textPosition: s.textPosition || "top", textAnimation: s.textAnimation || look.textAnimation,
       motion: s.motion || MOTIONS[i % 6], fit: s.fit || "cover", transition, transitionMs,
-      camera: s.camera && s.media ? { from: cameraPoint(s.camera.from), to: cameraPoint(s.camera.to) } : null,
-      speed: s.speed || 1, clipSound: s.clipSound ? (s.clipSound === true ? (spoken ? 0.25 : 1) : s.clipSound) : 0,
-      words: voiced ? voiced.words.map((w, k) => ({ text: w.text, at: at + LEAD_MS + w.ms, ...(w.br ? { br: true } : {}), ...(s.sayStress?.includes(k) ? { stress: true } : {}) })) : [],
+      camera: s.camera && s.media ? { from: cameraPoint(s.camera.from), to: cameraPoint(s.camera.to), steady: !!s.camera.steady } : null,
+      speed: s.speed || 1, clipSound: s.clipSound ?? speech ? ((s.clipSound ?? true) === true ? (spoken ? 0.25 : 1) : s.clipSound) : 0,
+      words: voiced ? voiced.words.map((w, k) => ({ text: w.text, at: at + lead + w.ms, ...(w.br ? { br: true } : {}), ...(s.sayStress?.includes(k) ? { stress: true } : {}) })) : [],
       audio: voiced?.file || null,
       opener: !!s.opener, openerText: s.openerText || "",
       callouts: (s.callouts || []).map((c, k) => ({ shape: c.shape, x: c.x, y: c.y, size: c.size ?? null, w: c.w ?? null, h: c.h ?? null, label: c.label || "", from: c.from || null, ...span(c, 0.6 + 0.5 * k, 0) })),

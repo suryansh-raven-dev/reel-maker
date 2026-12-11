@@ -32,7 +32,7 @@ if (reel.range === "hdr") {
 }
 add("length", Math.abs(seconds - reel.total / 1000) < 0.35, `${seconds.toFixed(1)} seconds long (planned: ${(reel.total / 1000).toFixed(1)})`);
 if (reel.shape === "9:16") add("length", seconds <= LIMITS.shorts, `fits YouTube Shorts (${LIMITS.shorts} seconds at most)${seconds > LIMITS.reels ? `; longer than Instagram's recommended ${LIMITS.reels}` : " and Instagram Reels"}`);
-const voiced = reel.scenes.filter((s) => s.say);
+const voiced = reel.scenes.filter((s) => s.say || s.speech);
 const own = reel.scenes.filter((s) => s.own);
 const windowLevel = (from, len) => Number(((spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-ss", String(from), "-t", String(len), "-i", reel.out, "-vn", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || "").match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]);
 add("sound", !!a && a.codec_name === "aac", a ? `sound is ${a.codec_name}, ${a.sample_rate} Hz` : "no sound track");
@@ -46,6 +46,11 @@ if (voiced.length) {
     add("captions", reel.captions > 0, `${reel.captions} captions in the "${reel.captionStyle}" style, cut on the voice's own word timings`);
     add("captions", reel.captionFit > 0 && reel.captionFit <= 0.9, `widest caption takes ${(reel.captionFit * 100).toFixed(0)}% of the frame's width (90% at most)`);
   }
+}
+for (const s of reel.scenes.filter((x) => x.speech)) {
+  add("speech", s.words > 0, s.words > 0 ? `scene "${s.id}" is captioned from the clip's own speech (${s.words} words heard: "${String(s.heard).slice(0, 60)}${String(s.heard).length > 60 ? "…" : ""}")` : `scene "${s.id}": no words were heard in its clip`);
+  if (s.tidied) add("speech", s.tidied.to < s.tidied.from, `scene "${s.id}" tidied: ${s.tidied.from}s cut to ${s.tidied.to}s of speech`);
+  if (s.focus) add("speech", true, s.focus === "face" ? `scene "${s.id}" keeps the speaker's face in the frame` : `scene "${s.id}": no face found, so its picture is centred`);
 }
 if (own.length) add("voice", own.every((s) => s.spoken), `${own.length} scene${own.length === 1 ? " uses" : "s use"} your own recording${own.some((s) => s.say) ? "; its captions are timed by line and length, not by ear" : ""}`);
 for (const x of reel.sounds || []) { const db = windowLevel(x.at / 1000, 1); add("sound", Number.isFinite(db) && db > -50, `the ${x.name} sound is heard at ${(x.at / 1000).toFixed(1)} seconds (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }

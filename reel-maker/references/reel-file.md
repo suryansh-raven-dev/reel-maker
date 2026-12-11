@@ -78,6 +78,9 @@ One JSON file describes a reel. Paths are relative to the file.
 | `mediaStart`, `mediaEnd` | seconds into a video to start from, and to cut it at |
 | `speed` | a video's speed, from 0.25 (slow motion) to 4; 1 is as filmed |
 | `clipSound` | `true` keeps a video's own sound, a number above 0 and at most 1 sets its volume |
+| `speech` | `true` on a video of someone talking: the clip is listened to and captioned with what is said, word by word. The scene lasts as long as the stretch used and keeps its sound. Also `{ "language": "hi", "model": "small" }` (language left out: worked out by listening; model: `tiny`, `base`, `small`, `medium`, `large-v3`). Not with `say`, `voice`, `speaker`, `seconds` or `speed`. An `on` word must be one heard in the clip |
+| `tidy` | with `speech`: cuts silences longer than 0.6 seconds and the "um"s and "uh"s, then joins what is left. `{ "gap": 1.0, "fillers": false }` keeps longer pauses or the fillers |
+| `focus` | `"face"` on a video: finds the speaker's face and keeps it in the frame, following it when it moves. A wide clip in a tall reel then shows the person, not the middle. Not with `camera` or `split` |
 | `speaker` | which of `speakers` says this scene |
 | `fit` | `cover` (fills the frame, default) or `contain` (whole picture over a blurred copy; use for wide pictures) |
 | `motion` | `zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `pan-up`, `pan-down`, `drift`, `none`; varies by itself when left out |
