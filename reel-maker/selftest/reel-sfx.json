@@ -1,0 +1,55 @@
+{
+  "title": "Sounds",
+  "denoise": true,
+  "transitionSounds": true,
+  "scenes": [
+    {
+      "id": "own",
+      "voice": "media/noisy-voice.wav",
+      "say": "So, um, here is the thing about morning walks.\nThey wake you up, uh, better than coffee does.",
+      "media": "media/tall.jpg",
+      "text": "Morning walks"
+    },
+    {
+      "id": "fx",
+      "text": "Ding, pop, boom",
+      "seconds": 3.4,
+      "transition": "slide-left"
+    },
+    {
+      "id": "code",
+      "text": "Typing",
+      "seconds": 3,
+      "transition": "zoom",
+      "code": {
+        "text": "plan = ['water', 'light']\nprint(plan)"
+      }
+    }
+  ],
+  "sounds": [
+    {
+      "sound": "ding",
+      "at": "fx"
+    },
+    {
+      "sound": "pop",
+      "at": "fx",
+      "offset": 1.2
+    },
+    {
+      "sound": "boom",
+      "at": "fx",
+      "offset": 2.2
+    },
+    {
+      "sound": "typing",
+      "at": "code",
+      "seconds": 2
+    },
+    {
+      "sound": "rise",
+      "at": "code",
+      "offset": 1
+    }
+  ]
+}

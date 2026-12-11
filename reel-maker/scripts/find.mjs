@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Finds pictures, video clips and music a reel may reuse, in free libraries
-// that need no account or key: Openverse (which carries Jamendo and Freesound) and
-// Wikimedia Commons, and for music also the Internet Archive's copy of Free Music
-// Archive. Only licences that allow reuse in a public, edited video are
+// that need no account or key: Openverse (which carries Jamendo and Freesound),
+// Wikimedia Commons, NASA's image and video library (space, Earth, science), the Internet
+// Archive's public-domain films (history, everyday life, industry) and, for music, its
+// copy of Free Music Archive. Only licences that allow reuse in a public, edited video are
 // kept, and every file taken gets its credit written down.
 //   node find.mjs "<what to look for>" [--kind image|video|music|sound] [--count 8] [--licence any|free] [--work <dir>]
 //       searches, saves small previews and picks.html, lists the candidates. Takes nothing yet.
@@ -36,7 +37,7 @@ const get = async (url) => {
 
 const SOURCE = { jamendo: "Jamendo", freesound: "Freesound", wikimedia_audio: "Wikimedia Commons" };
 // A licence address says which licence it is; anything non-commercial or no-derivatives is not one of ours.
-const licenceOf = (url) => { const u = String(url || "").toLowerCase(); return /publicdomain\/zero/.test(u) ? "cc0" : /publicdomain\/mark/.test(u) ? "pdm" : /\/licenses\/by-sa\//.test(u) ? "by-sa" : /\/licenses\/by\//.test(u) ? "by" : null; };
+const licenceOf = (url) => { const u = String(url || "").toLowerCase(); return /publicdomain\/zero/.test(u) ? "cc0" : /publicdomain\/mark|\/licenses\/publicdomain/.test(u) ? "pdm" : /\/licenses\/by-sa\//.test(u) ? "by-sa" : /\/licenses\/by\//.test(u) ? "by" : null; };
 
 async function openverse(query, kind, licences, count) {
   const path = isAudio(kind) ? "audio" : "images";
@@ -98,6 +99,64 @@ async function freeMusicArchive(query, licences, count) {
   return out.filter(Boolean);
 }
 
+// NASA's own pictures and films are not under copyright in the United States. Some items
+// in its library are someone else's work (a partner agency, a photographer, a university);
+// those say so in their credits or description and are left out.
+const NASA_GUIDE = "https://www.nasa.gov/nasa-brand-center/images-and-media/";
+const notNasasOwn = (m) => /©|copyright|courtesy of|\besa\b|european space agency|getty|reuters|associated press|\bap photo\b|university of|used with permission/i.test(`${m.description || ""} ${m.photographer || ""} ${m.secondary_creator || ""} ${m.description_508 || ""}`);
+async function nasa(query, kind, licences, count) {
+  if (!licences.includes("pdm") || isAudio(kind)) return [];
+  const d = await get(`https://images-api.nasa.gov/search?q=${encodeURIComponent(query)}&media_type=${kind}&page_size=${Math.min(30, count * 3)}`);
+  const items = (d.collection?.items || []).filter((it) => it.data?.[0] && !notNasasOwn(it.data[0])).slice(0, count + 2);
+  const https = (u) => String(u || "").replace(/^http:/, "https:");
+  const out = await Promise.all(items.map(async (it) => {
+    const m = it.data[0];
+    try {
+      const files = ((await get(`https://images-api.nasa.gov/asset/${encodeURIComponent(m.nasa_id)}`)).collection?.items || []).map((x) => https(x.href));
+      // A size that fits a reel and stays small enough to take: large, else medium, else the original.
+      const pick = (exts) => ["~large", "~medium", "~orig"].map((size) => files.find((f) => exts.test(f) && f.includes(`${size}.`))).find(Boolean);
+      const url = kind === "video" ? pick(/\.mp4$/i) : pick(/\.(jpe?g|png)$/i);
+      if (!url) return null;
+      return {
+        library: "NASA Image and Video Library", title: plain(m.title) || m.nasa_id, author: plain(m.secondary_creator || m.photographer) || `NASA${m.center ? ` (${m.center})` : ""}`, licence: "pdm",
+        licenceUrl: NASA_GUIDE, page: `https://images.nasa.gov/details/${encodeURIComponent(m.nasa_id)}`, url,
+        preview: https((it.links || []).find((l) => l.render === "image")?.href) || files.find((f) => /~thumb\.jpg$/i.test(f)) || null,
+        width: null, height: null, seconds: null, megabytes: null, note: "NASA's guidelines: no NASA logo use and no suggestion that NASA endorses the reel.",
+      };
+    } catch { return null; }
+  }));
+  return out.filter(Boolean);
+}
+
+// The Internet Archive's films: public-domain educational, industrial and newsreel films
+// (the Prelinger collection and others), whole films, which a reel cuts with mediaStart.
+async function archiveFilms(query, licences, count) {
+  const want = [licences.includes("cc0") && "licenseurl:*publicdomain\\/zero*", licences.includes("pdm") && "licenseurl:*publicdomain*", licences.includes("by") && "licenseurl:*licenses\\/by\\/*", licences.includes("by-sa") && "licenseurl:*licenses\\/by-sa\\/*"].filter(Boolean).join(" OR ");
+  const words = query.replace(/[^\p{L}\p{N} ]+/gu, " ").trim();
+  if (!words || !want) return [];
+  const q = `mediatype:movies AND (${want}) AND NOT collection:feature_films AND (${words})`;
+  const d = await get(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=licenseurl&fl[]=year&rows=${Math.min(10, count + 2)}&sort[]=downloads+desc&output=json`);
+  const out = await Promise.all((d.response?.docs || []).map(async (doc) => {
+    const licence = licenceOf(doc.licenseurl);
+    if (!licence || !licences.includes(licence)) return null;
+    try {
+      const item = await get(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
+      const fits = (f) => /\.mp4$/i.test(f.name || "") && Number(f.size || 0) <= CAP.video * 1048576;
+      const f = (item.files || []).filter(fits).sort((a, b) => (Number(b.height) || 0) - (Number(a.height) || 0) || Number(b.size || 0) - Number(a.size || 0))[0];
+      if (!f) return null;
+      const creator = Array.isArray(doc.creator) ? doc.creator[0] : doc.creator;
+      return {
+        library: "Internet Archive", title: `${plain(doc.title) || doc.identifier}${doc.year ? ` (${doc.year})` : ""}`, author: plain(creator) || "Unknown author", licence,
+        licenceUrl: String(doc.licenseurl).replace(/^http:/, "https:"), page: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+        url: `https://archive.org/download/${encodeURIComponent(doc.identifier)}/${f.name.split("/").map(encodeURIComponent).join("/")}`, preview: `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
+        width: Number(f.width) || null, height: Number(f.height) || null, seconds: Number(f.length) || null, megabytes: f.size ? Number(f.size) / 1048576 : null,
+        note: Number(f.length) > 90 ? "a whole film: cut the moment you want with mediaStart and mediaEnd" : undefined,
+      };
+    } catch { return null; }
+  }));
+  return out.filter(Boolean);
+}
+
 async function download(url, file, kind) {
   if (!/^https:\/\//.test(url)) throw new Error("not a secure web address");
   const r = await fetch(url, { headers: { "user-agent": AGENT } });
@@ -131,7 +190,7 @@ if (args.take) {
     try {
       const path = await download(c.url, join(out, `${found.slug}-${String(n).padStart(2, "0")}`), found.kind);
       const name = path.split(/[\\/]/).pop();
-      credits[name] = { title: c.title, author: c.author, licence: c.licence, licenceName: LICENCE_NAME[c.licence], licenceUrl: c.licenceUrl, page: c.page, library: c.library, shareAlike: c.licence === "by-sa", creditNeeded: c.licence === "by" || c.licence === "by-sa" };
+      credits[name] = { ...(c.note ? { note: c.note } : {}), title: c.title, author: c.author, licence: c.licence, licenceName: LICENCE_NAME[c.licence], licenceUrl: c.licenceUrl, page: c.page, library: c.library, shareAlike: c.licence === "by-sa", creditNeeded: c.licence === "by" || c.licence === "by-sa" };
       console.log(`  ${n}: saved ${path}`);
     } catch (e) { console.error(`  ${n}: could not be taken (${e.message}). Pick another.`); }
   }
@@ -148,7 +207,7 @@ const licences = OPEN[args.licence || "any"];
 if (!licences) die('--licence is "any" (default: also licences that ask for credit) or "free" (no conditions at all)', 2);
 const count = Math.max(1, Math.min(12, Number(args.count || 8)));
 
-const results = await Promise.allSettled([kind === "video" ? Promise.resolve([]) : openverse(query, kind, licences, count), commons(query, kind, licences, count), ...(kind === "music" ? [freeMusicArchive(query, licences, count)] : [])]);
+const results = await Promise.allSettled([kind === "video" ? Promise.resolve([]) : openverse(query, kind, licences, count), commons(query, kind, licences, count), nasa(query, kind, licences, count), ...(kind === "music" ? [freeMusicArchive(query, licences, count)] : []), ...(kind === "video" ? [archiveFilms(query, licences, count)] : [])]);
 for (const r of results) if (r.status === "rejected") console.error(`note: one library did not answer (${r.reason.message})`);
 // Take turns between the libraries, drop what is too small or too big to use.
 const lists = results.map((r) => (r.status === "fulfilled" ? r.value : [])).map((list) => list.filter((c) => c.url && (isAudio(kind) || !c.width || Math.min(c.width, c.height) >= (kind === "video" ? 360 : 700)) && (isAudio(kind) || !c.width || c.width / c.height <= 2.4) && (!c.megabytes || c.megabytes <= CAP[kind]) && (kind !== "video" || !c.seconds || c.seconds >= 3) && (kind !== "music" || !c.seconds || c.seconds >= 15) && (kind !== "sound" || !c.seconds || c.seconds <= 60)));
@@ -169,5 +228,5 @@ writeFileSync(join(dir, "candidates.json"), JSON.stringify({ query, kind, slug: 
 const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 writeFileSync(join(dir, "picks.html"), `<!doctype html><meta charset="utf-8"><title>Picks for ${esc(query)}</title><style>body{font:15px system-ui;margin:24px;background:#111;color:#eee}div{display:inline-block;width:300px;margin:0 16px 24px 0;vertical-align:top}img{width:300px;height:200px;object-fit:cover;border-radius:8px;background:#333}a{color:#9cf}audio{width:300px}b{font-size:20px}</style><h1>${esc(query)} (${kind})</h1>` + items.map((c, i) => `<div>${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}${isAudio(kind) && /^https:\/\//.test(c.url) ? `<audio controls preload="none" src="${esc(c.url)}"></audio>` : ""}<p><b>${i + 1}.</b> ${esc(c.title)}<br>${esc(c.author)} · ${esc(LICENCE_NAME[c.licence])}<br><a href="${esc(c.page)}">source page</a></p></div>`).join(""));
 console.log(`${items.length} reusable ${kind === "music" ? "tracks" : kind + "s"} for "${query}". Nothing is taken yet.\n`);
-items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
+items.forEach((c, i) => console.log(`${String(i + 1).padStart(2)}. ${c.title}\n    by ${c.author} · ${LICENCE_NAME[c.licence]} · ${c.library}${c.width ? ` · ${c.width} x ${c.height}` : ""}${c.seconds ? ` · ${Math.round(c.seconds)}s` : ""}${c.note ? `\n    note: ${c.note}` : ""}\n    ${c.page}${c.thumb ? `\n    preview: ${join(dir, c.thumb)}` : ""}`));
 console.log(`\nAll previews on one page: ${join(dir, "picks.html")}\nTo take some: node find.mjs --take "${dir}" --pick 1,3 --out <media folder>`);

@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { launch, connect, shutdown, parseArgs, findBrowser } from "./lib/cdp.mjs";
-import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, wordIndex, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath, SAFE_ZONES } from "./lib/plan.mjs";
+import { SIZES, SHAPES, shapeOf, frameOf, DRAFT, FPS, RANGES, CAPTION_STYLES, TRANSITION_MS, LANGUAGES, SCRIPTS, VOICE_LANGUAGE, VOICE_DEFAULT, withBrand, prepare, specProblems, LOOKS, MOVING_TRANSITIONS, wordIndex, lookOf, spreadWords, artPrompts, buildTimeline, buildCaptions, toSrt, shortfalls, kindOf, mediaPath, SAFE_ZONES } from "./lib/plan.mjs";
 import { hlgCube } from "./lib/hdr.mjs";
 import { wordsIn, keepRanges, keptSeconds, placeWords, faceCamera, hearLanguage } from "./lib/speech.mjs";
 import { hear, findFaces, cutClip, canHear, canSeeFaces, HEAR_PACKAGE, FACES_PACKAGE } from "./lib/hear.mjs";
@@ -88,6 +88,8 @@ if (spec.brand !== false) {
 }
 delete spec.brand;
 for (const k of ["size", "range"]) if (args[k]) spec[k] = String(args[k]).toLowerCase();
+// --look tries another named look on the same reel without editing the file.
+if (args.look) spec.look = String(args.look).toLowerCase();
 // One shape, or several in one go.
 const shapeList = (args.shape ? String(args.shape).split(",") : spec.shapes || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
 if (shapeList.length) spec.shape = shapeList[0];
@@ -131,7 +133,10 @@ if (args.scene) {
 if (args.draft) { spec.draft = true; spec.fps = DRAFT.fps; spec.range = "sdr"; }
 const size = frameOf(spec), fps = spec.fps || 30, range = spec.range || "sdr", language = spec.language || "en";
 const out = resolve(args.out || join(base, `${name}${args.scene ? `-${args.scene}` : ""}${args.draft ? "-draft" : ""}.mp4`));
-const theme = { background: ["#141a2e", "#3b1d5c"], text: "#ffffff", accent: "#ffd60a", ...(spec.theme || {}) };
+// A named look brings its colours and caption style; the reel file's own win.
+const named = LOOKS[spec.look] || {};
+if (named.captions && !spec.captions?.style) spec.captions = { ...(spec.captions || {}), style: named.captions };
+const theme = { background: ["#141a2e", "#3b1d5c"], text: "#ffffff", accent: "#ffd60a", ...(named.theme || {}), ...(spec.theme || {}) };
 if (!Array.isArray(theme.background)) theme.background = [theme.background, theme.background];
 const captionSet = { style: "karaoke", position: "bottom", uppercase: false, ...(spec.captions || {}) };
 
@@ -166,7 +171,7 @@ for (const s of spec.scenes) {
 // The motion graphics a scene carries, in words, for the plan.
 const some = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const graphicsOf = (s) => {
-  const list = [s.callouts.length ? some(s.callouts.length, "callout") : null, s.lowerThird ? "a lower third" : null, s.step ? `step ${s.step.n}${s.step.of ? ` of ${s.step.of}` : ""}` : null, s.stat ? "a counting number" : null, s.quote ? "a quote" : null, s.cta ? `a ${s.cta.kind} button` : null, s.icons.length ? some(s.icons.length, "icon") : null, s.split ? `a second picture (${s.split.layout})` : null].filter(Boolean);
+  const list = [s.callouts.length ? some(s.callouts.length, "callout") : null, s.lowerThird ? "a lower third" : null, s.step ? `step ${s.step.n}${s.step.of ? ` of ${s.step.of}` : ""}` : null, s.stat ? "a counting number" : null, s.quote ? "a quote" : null, s.chart ? `a ${s.chart.type} chart of ${s.chart.values.length}` : null, s.diagram ? `a diagram of ${s.diagram.steps.length} steps` : null, s.code ? `${s.code.lines.length} lines of code` : null, s.cta ? `a ${s.cta.kind} button` : null, s.icons.length ? some(s.icons.length, "icon") : null, s.split ? `a second picture (${s.split.layout})` : null].filter(Boolean);
   return list.length ? `, with ${list.join(", ")}` : "";
 };
 
@@ -332,6 +337,19 @@ if (spoken.length) {
 const level = (file) => { const e = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-i", file, "-vn", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr || ""; return { mean: Number((e.match(/mean_volume:\s*(-?[\d.]+)/) || [])[1]), peak: Number((e.match(/max_volume:\s*(-?[\d.]+)/) || [])[1]) }; };
 const gainTo = (file, target) => { const { mean, peak } = level(file); return Number.isFinite(mean) && Number.isFinite(peak) ? Math.min(target - mean, -1 - peak) : 0; };
 const seconds = (file) => Number(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" }).stdout) || 0;
+// Background noise (hum, hiss, fan, traffic) taken out of a recording: a low cut, spectral
+// noise reduction set to the noise level measured in the recording and following it as it
+// changes, then a soft gate that lowers what is left between words. 0.6 is a moderate clean-up.
+const denoiseOf = (s) => { const v = s.denoise ?? spec.denoise; return v === true ? 0.6 : typeof v === "number" ? v : 0; };
+const cleanFilter = (k, floor) => {
+  if (!(k > 0)) return "";
+  const nf = Math.round(Math.min(-20, Math.max(-80, Number.isFinite(floor) ? floor : -50)));
+  const gate = k >= 0.3 ? `,agate=threshold=${Math.pow(10, (nf + 8) / 20).toFixed(4)}:ratio=3:range=${(1 - 0.9 * k).toFixed(2)}:attack=8:release=180` : "";
+  return `highpass=f=80,afftdn=nr=${Math.round(8 + 24 * k)}:nf=${nf}:tn=1${gate},`;
+};
+// The level of the quiet between words, before and after cleaning: the proof it worked.
+const noiseFloor = (file, from, len, filter = "") => Number(((spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...(from ? ["-ss", String(from)] : []), ...(len ? ["-t", String(len)] : []), "-i", file, "-vn", "-af", `${filter}astats=measure_overall=Noise_floor:measure_perchannel=none`, "-f", "null", "-"], { encoding: "utf8" }).stderr || "").match(/Noise floor dB:\s*(-?[\d.]+|-inf)/) || [])[1]);
+const cleaned = [];
 const own = spec.scenes.filter((s) => s.voice);
 if (own.length) console.log("\n== your recordings");
 for (const sc of own) {
@@ -342,7 +360,10 @@ for (const sc of own) {
   const tail = quiet.length && quiet.at(-1)[1] >= length - 0.05 && quiet.at(-1)[0] > lead ? Math.min(length, quiet.at(-1)[0] + 0.12) : length;
   if (tail - lead < 0.3) die(`Scene "${sc.id}": ${sc.voice} is silent, or nearly so.`);
   const file = `own-${sc.id}.wav`;
-  ffq0(["-i", source, "-vn", "-af", `atrim=${lead.toFixed(3)}:${tail.toFixed(3)},asetpts=PTS-STARTPTS,volume=${gainTo(source, -20).toFixed(1)}dB,afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse`, "-ar", "48000", "-ac", "2", join(work, file)]);
+  const k = denoiseOf(sc);
+  const floor = k ? noiseFloor(source, lead, tail - lead) : null;
+  if (k) { const before = floor, after = noiseFloor(source, lead, tail - lead, cleanFilter(k, floor)); cleaned.push({ id: sc.id, what: "your recording", before, after }); console.log(`  ${sc.id}: background noise ${before.toFixed(0)} dB, cleaned to ${after.toFixed(0)} dB`); }
+  ffq0(["-i", source, "-vn", "-af", `${cleanFilter(k, floor)}atrim=${lead.toFixed(3)}:${tail.toFixed(3)},asetpts=PTS-STARTPTS,volume=${gainTo(source, -20).toFixed(1)}dB,afade=t=in:d=0.02,areverse,afade=t=in:d=0.04,areverse`, "-ar", "48000", "-ac", "2", join(work, file)]);
   const ms = Math.round((tail - lead) * 1000);
   // Times the person gave are counted from the start of their file; the trimmed lead is taken off.
   const starts = sc.lineStarts?.map((t) => Math.max(0, t - lead));
@@ -546,7 +567,10 @@ timeline.scenes.filter((s) => s.clipSound && media[s.id]?.kind === "video").forE
   const span = Math.min(d * s.speed, (m.end ?? m.seconds) - m.start);
   inputs.push("-ss", String(m.start), "-t", Math.max(0.1, span).toFixed(3), "-i", m.source);
   const tempo = s.speed === 1 ? "" : s.speed > 2 ? `atempo=2,atempo=${(s.speed / 2).toFixed(4)},` : s.speed < 0.5 ? `atempo=0.5,atempo=${(s.speed / 0.5).toFixed(4)},` : `atempo=${s.speed},`;
-  chain.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,${tempo}volume=${gainTo(m.source, -20).toFixed(1)}dB,volume=${s.clipSound},afade=t=in:d=0.12,afade=t=out:st=${Math.max(0, span / s.speed - 0.2).toFixed(2)}:d=0.2,adelay=${s.start}:all=1[c${n}]`);
+  const k = denoiseOf(spec.scenes.find((x) => x.id === s.id) || {});
+  const floor = k ? noiseFloor(m.source, m.start, span) : null;
+  if (k) { const before = floor, after = noiseFloor(m.source, m.start, span, cleanFilter(k, floor)); cleaned.push({ id: s.id, what: "the clip's sound", before, after }); console.log(`  ${s.id}: clip's background noise ${before.toFixed(0)} dB, cleaned to ${after.toFixed(0)} dB`); }
+  chain.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,${cleanFilter(k, floor)}${tempo}volume=${gainTo(m.source, -20).toFixed(1)}dB,volume=${s.clipSound},afade=t=in:d=0.12,afade=t=out:st=${Math.max(0, span / s.speed - 0.2).toFixed(2)}:d=0.2,adelay=${s.start}:all=1[c${n}]`);
   voices.push(`[c${n}]`);
   clipSounds.push({ id: s.id, at: s.start, volume: s.clipSound });
   console.log(`  clip sound: ${s.id} at ${(s.start / 1000).toFixed(1)}s${s.speed !== 1 ? `, at ${s.speed} times its speed` : ""}`);
@@ -570,9 +594,22 @@ if (spec.music?.file) {
 const BUILT_IN = {
   bell: { seconds: 6, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.5*sin(2*PI*220*t)*exp(-0.6*t)+0.9*sin(2*PI*440*t)*exp(-0.9*t)+0.5*sin(2*PI*528*t)*exp(-1.3*t)+0.35*sin(2*PI*660*t)*exp(-1.6*t)+0.45*sin(2*PI*880*t)*exp(-2.2*t)+0.2*sin(2*PI*1174*t)*exp(-3*t)+0.15*sin(2*PI*1320*t)*exp(-3.6*t)':s=48000:d=${d}`, "-af", `afade=t=in:d=0.004,aecho=0.8:0.7:60|130:0.25|0.15,afade=t=out:st=${Math.max(0, d - 1)}:d=1`] },
   drone: { seconds: 10, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.5*sin(2*PI*130.81*t)+0.3*sin(2*PI*130.4*t)+0.35*sin(2*PI*196*t)+0.3*sin(2*PI*261.63*t)+0.12*sin(2*PI*392.5*t)':s=48000:d=${d}`, "-af", `tremolo=f=0.35:d=0.3,lowpass=f=1800,afade=t=in:d=${Math.min(2, d / 3)},afade=t=out:st=${Math.max(0, d - Math.min(2.5, d / 3))}:d=${Math.min(2.5, d / 3)}`] },
+  // Short effects, all made here from tones and noise: nothing downloaded, nothing to credit.
+  // A whoosh is noise that rises and falls while it crosses from left to right.
+  whoosh: { seconds: 0.8, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='(random(0)*2-1)*pow(sin(PI*t/${d}),2)*(1-0.7*t/${d})|(random(1)*2-1)*pow(sin(PI*t/${d}),2)*(0.3+0.7*t/${d})':s=48000:d=${d}`, "-af", "highpass=f=350,lowpass=f=4200,equalizer=f=1200:t=q:w=1:g=6"] },
+  pop: { seconds: 0.5, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.9*sin(2*PI*(380*t+1600*t*t))*exp(-38*t)':s=48000:d=${d}`] },
+  click: { seconds: 0.5, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='(random(0)*2-1)*exp(-420*t)+0.5*sin(2*PI*2400*t)*exp(-160*t)':s=48000:d=${d}`, "-af", "highpass=f=1500"] },
+  ding: { seconds: 1.8, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.6*sin(2*PI*1318.5*t)*exp(-2.6*t)+0.3*sin(2*PI*2637*t)*exp(-4.5*t)+0.15*sin(2*PI*3955*t)*exp(-7*t)':s=48000:d=${d}`, "-af", "afade=t=in:d=0.004"] },
+  rise: { seconds: 2, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='(0.45*sin(2*PI*(160*t+260*t*t/${d})*1)+0.35*(random(0)*2-1))*pow(t/${d},2)':s=48000:d=${d}`, "-af", `lowpass=f=5000,afade=t=out:st=${Math.max(0, d - 0.06).toFixed(2)}:d=0.06`] },
+  boom: { seconds: 1.6, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='0.95*sin(2*PI*(62*t-9*t*t))*exp(-2.8*t)+0.35*(random(0)*2-1)*exp(-26*t)':s=48000:d=${d}`, "-af", "lowpass=f=900"] },
+  tick: { seconds: 3, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='(random(0)*2-1)*exp(-380*mod(t,0.5))*(0.6+0.4*(mod(floor(t*2),2)))':s=48000:d=${d}`, "-af", "highpass=f=2500"] },
+  typing: { seconds: 3, make: (d) => ["-f", "lavfi", "-i", `aevalsrc='(random(0)*2-1)*exp(-300*mod(t,0.105+0.035*sin(41*floor(t/0.12))))*(0.5+0.5*abs(sin(17*floor(t*8))))':s=48000:d=${d}`, "-af", "highpass=f=1200,lowpass=f=7000"] },
 };
 const placed = [];
-(spec.sounds || []).forEach((x, k) => {
+// "transitionSounds": a soft whoosh as each moving transition crosses, centred on it.
+const sounds = [...(spec.sounds || [])];
+if (spec.transitionSounds) for (const sc of timeline.scenes.slice(1)) if (MOVING_TRANSITIONS.includes(sc.transition)) sounds.push({ sound: "whoosh", at: (sc.start + sc.transitionMs / 2) / 1000 - 0.4, volume: typeof spec.transitionSounds === "number" ? spec.transitionSounds : 0.35, auto: true });
+sounds.forEach((x, k) => {
   const anchor = typeof x.at === "string" ? timeline.scenes.find((sc) => sc.id === x.at).start : x.at * 1000;
   const at = Math.round(Math.min(Math.max(0, anchor + (x.offset || 0) * 1000), Math.max(0, timeline.total - 500)));
   const file = join(work, `sound-${k + 1}.wav`);
@@ -581,9 +618,10 @@ const placed = [];
   const n = count();
   inputs.push("-i", file);
   chain.push(`[${n}:a]volume=${gainTo(file, -22).toFixed(1)}dB,volume=${Math.min(1, x.volume ?? 0.6)},adelay=${at}:all=1[s${n}]`);
-  placed.push({ name: x.sound || basename(x.file), at, tag: `[s${n}]` });
-  console.log(`  sound: ${x.sound || basename(x.file)} at ${(at / 1000).toFixed(1)}s`);
+  placed.push({ name: x.sound || basename(x.file), at, tag: `[s${n}]`, auto: !!x.auto });
+  if (!x.auto) console.log(`  sound: ${x.sound || basename(x.file)} at ${(at / 1000).toFixed(1)}s`);
 });
+if (spec.transitionSounds) console.log(`  a whoosh on ${sounds.filter((x) => x.auto).length} moving transition${sounds.filter((x) => x.auto).length === 1 ? "" : "s"}`);
 if (placed.length) { chain.push(`${last}${placed.map((x) => x.tag).join("")}amix=inputs=${placed.length + 1}:normalize=0:duration=first[amb]`); last = "[amb]"; }
 chain.push(`${last}loudnorm=I=-14:TP=-1.5:LRA=11,atrim=0:${total}[out]`);
 mkdirSync(dirname(out), { recursive: true });
@@ -604,6 +642,6 @@ if (borrowed.length) writeFileSync(beside("-credits.txt"), ["Credits for the pic
 if (cover) writeFileSync(beside("-cover.jpg"), cover);
 writeFileSync(beside(".srt"), toSrt(buildCaptions(timeline, "minimal")));
 if (spec.post) writeFileSync(beside("-post.txt"), [spec.post.title, "", spec.post.caption, "", (spec.post.hashtags || []).map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" "), ...(creditLines.length ? ["", "Credits:", ...creditLines] : [])].filter((x) => x !== undefined).join("\n") + "\n");
-writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, graphics: { proof: graphicsProof, callouts: timeline.scenes.reduce((k, x) => k + x.callouts.length, 0), icons: timeline.scenes.reduce((k, x) => k + x.icons.length, 0), opener: timeline.scenes.find((x) => x.opener)?.dur || 0 }, safe: safeProof ? { ...safeProof, zones: SAFE_ZONES } : null, sounds: placed.map((x) => ({ name: x.name, at: x.at })), look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, opener: s.opener, say: s.say, own: s.own, speech: s.speech, heard: s.speech ? s.words.map((w) => w.text).join(" ") : undefined, tidied: media[s.id]?.tidied || null, focus: media[s.id]?.focus || null, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
+writeFileSync(join(work, "reel.json"), JSON.stringify({ out, size: spec.size || "hd", shape: size.shape, frame: size.name, W: size.W, H: size.H, fps, range, language, total: timeline.total, voice: narration.voice || null, voices: narration.voices || [], draft: !!spec.draft, only: args.scene ? String(args.scene) : null, brand: { from: brandFrom, logo: !!logoFile, handle: brand.handle, watermark: brand.watermark?.position || null, proof: markProof, endCard: timeline.scenes.some((x) => x.endCard) }, cover: { designed: !!page.cover, file: cover ? beside("-cover.jpg") : null }, beat: spec.music?.beat ? (beat ? { bpm: beat.bpm, first: beat.first, every: beat.every, until: beat.until, onBeat: timeline.onBeat } : { found: false }) : null, clipSounds, stressed: timeline.scenes.reduce((k, x) => k + x.words.filter((w) => w.stress).length + x.textStress.length, 0), captionStyle: captionSet.style, captionFit, graphics: { proof: graphicsProof, callouts: timeline.scenes.reduce((k, x) => k + x.callouts.length, 0), icons: timeline.scenes.reduce((k, x) => k + x.icons.length, 0), opener: timeline.scenes.find((x) => x.opener)?.dur || 0 }, safe: safeProof ? { ...safeProof, zones: SAFE_ZONES } : null, sounds: placed.map((x) => ({ name: x.name, at: x.at, auto: x.auto })), cleaned, look: { name: look.name, type: look.type, typeOk, effects: look.effects, proof: lookProof, cameraMoves: timeline.scenes.filter((x) => x.camera).length, longestTransition: Math.max(0, ...timeline.scenes.map((x) => x.transitionMs)) }, captions: captions.length, asks, credits: { files: borrowed.length, needed: borrowed.filter((c) => c.creditNeeded).length, written: borrowed.length ? beside("-credits.txt") : null }, scenes: timeline.scenes.map((s) => ({ id: s.id, start: s.start, dur: s.dur, transitionMs: s.transitionMs, beatPad: s.beatPad, speed: s.speed, speaker: s.speaker, endCard: s.endCard, opener: s.opener, say: s.say, own: s.own, speech: s.speech, heard: s.speech ? s.words.map((w) => w.text).join(" ") : undefined, tidied: media[s.id]?.tidied || null, focus: media[s.id]?.focus || null, hold: s.hold, spoken: !!s.audio, words: s.words.length, media: s.media?.kind || null, transition: s.transition, motion: s.motion })) }));
 step("check", "node", [join(here, "check.mjs"), "--work", work]);
 console.log(`\n${spec.draft ? "Draft (small and quick, to look at; not for posting)" : args.scene ? "One scene" : "Reel"}: ${out}\nAlso: ${basename(beside("-cover.jpg"))}, ${basename(beside(".srt"))}${spec.post ? `, ${basename(beside("-post.txt"))}` : ""}${borrowed.length ? `, ${basename(beside("-credits.txt"))}` : ""}\nWork folder (delete with --clean once approved): ${work}`);

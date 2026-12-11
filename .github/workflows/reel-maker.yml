@@ -163,6 +163,30 @@ jobs:
           node reel-maker/scripts/clips.mjs reel-maker/selftest/media/speaking.mp4 --make picks.json --draft --work work-clips
           if ($LASTEXITCODE -ne 0) { throw "the clip from the long recording failed" }
           if (-not (Test-Path clips/walks-draft.mp4)) { throw "the clip is missing" }
+      - name: "Named looks, and chart, diagram and code scenes in three shapes"
+        shell: pwsh
+        run: |
+          foreach ($l in "clean", "flat", "bold", "documentary", "vintage") {
+            node reel-maker/scripts/make.mjs reel-maker/selftest/reel-looks.json --look $l --draft --work work-looks --out "look-$l.mp4"
+            if ($LASTEXITCODE -ne 0) { throw "the $l look failed" }
+          }
+          foreach ($s in "9:16", "16:9", "1:1") {
+            $o = node reel-maker/scripts/make.mjs reel-maker/selftest/reel-explain.json --draft --shape $s --work "work-explain-$($s.Replace(':','x'))" --out "explain-$($s.Replace(':','x')).mp4"
+            $o
+            if ($LASTEXITCODE -ne 0) { throw "the explainer failed in $s" }
+            foreach ($need in "2 charts are on the picture", "1 diagram is on the picture", "1 code card is on the picture") {
+              if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
+            }
+          }
+      - name: "Clean-up: background noise out of a recording, sound effects, whooshes"
+        shell: pwsh
+        run: |
+          $o = node reel-maker/scripts/make.mjs reel-maker/selftest/reel-sfx.json --draft --work work-sfx --out sfx.mp4
+          $o
+          if ($LASTEXITCODE -ne 0) { throw "the sound reel failed" }
+          foreach ($need in "background noise in your recording", "a whoosh is heard on each of 2", "the boom sound is heard", "the typing sound is heard") {
+            if (-not ($o -match [regex]::Escape($need))) { throw "the check did not report: $need" }
+          }
       - name: 2K at 60 fps
         run: node reel-maker/scripts/make.mjs reel-maker/selftest/short.json --work work-2k --out 2k.mp4
       - name: The other four shapes
@@ -184,6 +208,10 @@ jobs:
           $reel | Set-Content found-reel.json
           node reel-maker/scripts/make.mjs found-reel.json --work work-f --out found.mp4
           if (-not (Test-Path found-credits.txt)) { throw "no credits file was written" }
+          $o = node reel-maker/scripts/find.mjs "saturn" --kind video --count 4 --work found
+          $o
+          if ($LASTEXITCODE -ne 0) { throw "the footage search failed" }
+          if (-not ($o -match "NASA|Internet Archive")) { throw "no footage from NASA or the Internet Archive" }
       - name: Chat mode
         shell: pwsh
         run: |

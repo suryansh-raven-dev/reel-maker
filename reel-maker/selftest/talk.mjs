@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Makes the self-test's clip of someone talking, with long pauses and "um"s for tidying to
-// cut:  node talk.mjs   (writes ./media/speaking.mp4; needs uv and internet for the voice)
+// cut:  node talk.mjs   (writes ./media/speaking.mp4 and ./media/noisy-voice.wav; needs uv and internet for the voice)
 // A drawn test picture stands in for the speaker; the sound is a free neural voice.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -30,5 +30,8 @@ lines.forEach(([text, quiet], i) => {
 writeFileSync(join(tmp, "list.txt"), list.join("\n"));
 run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tmp, "list.txt"), join(tmp, "talk.wav")]);
 run("ffmpeg", ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:rate=30", "-i", join(tmp, "talk.wav"), "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "26", "-c:a", "aac", join(dir, "speaking.mp4")]);
+// The first two lines again with a fan's hiss and a mains hum under them, for the noise clean-up.
+writeFileSync(join(tmp, "two.txt"), list.slice(0, 2).join("\n"));
+run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(tmp, "two.txt"), "-f", "lavfi", "-i", "anoisesrc=c=pink:a=0.035:d=30", "-f", "lavfi", "-i", "sine=f=60:d=30", "-filter_complex", "[2:a]volume=0.03[h];[0:a][1:a][h]amix=inputs=3:normalize=0:duration=first", "-ar", "48000", join(dir, "noisy-voice.wav")]);
 rmSync(tmp, { recursive: true, force: true });
-console.log(`talking clip ready: ${join(dir, "speaking.mp4")}`);
+console.log(`talking clip ready: ${join(dir, "speaking.mp4")}; noisy recording: ${join(dir, "noisy-voice.wav")}`);

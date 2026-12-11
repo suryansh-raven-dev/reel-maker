@@ -53,7 +53,10 @@ for (const s of reel.scenes.filter((x) => x.speech)) {
   if (s.focus) add("speech", true, s.focus === "face" ? `scene "${s.id}" keeps the speaker's face in the frame` : `scene "${s.id}": no face found, so its picture is centred`);
 }
 if (own.length) add("voice", own.every((s) => s.spoken), `${own.length} scene${own.length === 1 ? " uses" : "s use"} your own recording${own.some((s) => s.say) ? "; its captions are timed by line and length, not by ear" : ""}`);
-for (const x of reel.sounds || []) { const db = windowLevel(x.at / 1000, 1); add("sound", Number.isFinite(db) && db > -50, `the ${x.name} sound is heard at ${(x.at / 1000).toFixed(1)} seconds (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
+const whooshes = (reel.sounds || []).filter((x) => x.auto).map((x) => windowLevel(x.at / 1000 + 0.1, 0.6));
+if (whooshes.length) add("sound", whooshes.every((db) => Number.isFinite(db) && db > -50), `a whoosh is heard on each of ${whooshes.length} moving transition${whooshes.length === 1 ? "" : "s"} (quietest ${Math.min(...whooshes).toFixed(0)} dB)`);
+for (const s of reel.cleaned || []) add("sound", Number.isFinite(s.after) && (s.after < s.before - 3 || s.before < -70), `background noise in ${s.what} in scene "${s.id}" lowered from ${s.before.toFixed(0)} dB to ${s.after.toFixed(0)} dB`);
+for (const x of (reel.sounds || []).filter((y) => !y.auto)) { const db = windowLevel(x.at / 1000, 1); add("sound", Number.isFinite(db) && db > -50, `the ${x.name} sound is heard at ${(x.at / 1000).toFixed(1)} seconds (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
 if ((reel.voices || []).length > 1) add("voice", true, `${reel.voices.length} voices speak in this reel: ${reel.voices.join(", ")}`);
 if (reel.stressed) add("captions", true, `${reel.stressed} stressed word${reel.stressed === 1 ? " takes" : "s take"} the accent colour`);
 for (const x of reel.clipSounds || []) { const db = windowLevel(x.at / 1000 + 0.2, 1); add("sound", Number.isFinite(db) && db > -50, `the clip's own sound is heard in scene "${x.id}" (${Number.isFinite(db) ? db.toFixed(0) : "?"} dB there)`); }
@@ -76,7 +79,7 @@ if (reel.brand?.endCard) { const last = reel.scenes.at(-1); add("brand", !!last.
 if (reel.graphics?.opener) add("brand", !!reel.scenes[0].opener && reel.graphics.opener >= 1000, `the reel opens on your logo and name (${(reel.graphics.opener / 1000).toFixed(1)} seconds)`);
 // Motion graphics: each kind is really on the picture. A frame is drawn with it and
 // without it, and the two must differ.
-const GRAPHICS = { callouts: ["callout", "callouts"], lowerThird: ["lower third", "lower thirds"], step: ["step number", "step numbers"], stat: ["counting number", "counting numbers"], quote: ["quote card", "quote cards"], cta: ["call to action", "calls to action"], icons: ["icon", "icons"], split: ["split scene's second picture", "split scenes' second pictures"] };
+const GRAPHICS = { callouts: ["callout", "callouts"], lowerThird: ["lower third", "lower thirds"], step: ["step number", "step numbers"], stat: ["counting number", "counting numbers"], quote: ["quote card", "quote cards"], chart: ["chart", "charts"], diagram: ["diagram", "diagrams"], code: ["code card", "code cards"], cta: ["call to action", "calls to action"], icons: ["icon", "icons"], split: ["split scene's second picture", "split scenes' second pictures"] };
 for (const [kind, [what, many]] of Object.entries(GRAPHICS)) {
   const seen = (reel.graphics?.proof || []).filter((x) => x.kind === kind);
   if (!seen.length) continue;

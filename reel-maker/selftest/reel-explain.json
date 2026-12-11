@@ -1,0 +1,10 @@
+{
+  "title": "How a reel is made",
+  "look": "clean",
+  "scenes": [
+    { "id": "chart", "say": "Short videos get watched far more than long ones.", "text": "Watched to the end", "chart": { "type": "bar", "title": "Share watched to the end", "suffix": "%", "values": [ { "label": "15s", "value": 72 }, { "label": "30s", "value": 58 }, { "label": "60s", "value": 41 }, { "label": "3 min", "value": 19 } ], "highlight": "15s" } },
+    { "id": "trend", "say": "And the number of people making them keeps climbing.", "chart": { "type": "line", "title": "Creators, in millions", "values": [ { "label": "2021", "value": 4 }, { "label": "2022", "value": 7 }, { "label": "2023", "value": 11 }, { "label": "2024", "value": 16 }, { "label": "2025", "value": 22 } ] } },
+    { "id": "flow", "say": "Making one is four steps: an idea, a script, a voice, then the reel.", "diagram": { "title": "From idea to reel", "steps": ["Idea", "Script", "Voice", "Reel"] } },
+    { "id": "code", "say": "And the whole thing is one small reel file.", "code": { "language": "JSON", "text": "{\n  \"look\": \"clean\",\n  \"scenes\": [\n    { \"say\": \"Hello\" }\n  ]\n}", "highlight": [2] } }
+  ]
+}

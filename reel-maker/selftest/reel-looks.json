@@ -1,0 +1,8 @@
+{
+  "title": "Looks",
+  "scenes": [
+    { "id": "open", "say": "Five minutes of quiet changes a whole morning.", "text": "Five quiet minutes" },
+    { "id": "stat", "say": "Most people never try it.", "stat": { "value": 80, "suffix": "%", "label": "never try it" } },
+    { "id": "end", "say": "Start tomorrow.", "text": "Start tomorrow", "cta": "follow" }
+  ]
+}

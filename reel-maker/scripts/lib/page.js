@@ -334,6 +334,184 @@ function drawStat(g, s, t) {
   note("the counting number", W / 2 - wide / 2, top, W / 2 + wide / 2, bottom);
 }
 
+// ---- Cards for explainers: a chart, a diagram, a code card ----
+// Each fills the middle of the frame, builds up piece by piece, and notes its box.
+const MONO = '"JetBrains Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Noto Sans Mono", monospace';
+const fmtNum = (v, c) => { const [a, b] = Math.abs(v).toFixed(c.decimals).split("."); return (v < 0 ? "-" : "") + c.prefix + (Math.abs(v) >= 10000 ? a.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : a) + (b ? "." + b : "") + c.suffix; };
+// The band a card may fill: under the scene's words at the top and over the captions.
+function cardZone(s) {
+  const cap = T.captions.style !== "none" && (s.say || s.voice || s.speech) ? T.captions.position : null;
+  let top = H * (s.text && s.textPosition !== "bottom" ? (TALL ? 0.27 : 0.3) : TALL ? 0.12 : 0.1), bottom = H * (TALL ? 0.8 : 0.9);
+  if (cap === "bottom") bottom = H * (TALL ? 0.64 : 0.72);
+  if (cap === "top") top = Math.max(top, H * (TALL ? 0.3 : 0.3));
+  if (s.text && s.textPosition === "bottom") bottom = Math.min(bottom, H * (TALL ? 0.62 : 0.66));
+  return { top, bottom, h: bottom - top };
+}
+function cardTitle(g, text, y, out) {
+  if (!text) return y;
+  const size = Math.round(U * 0.05);
+  g.font = weightOf(text, 700) + " " + size + "px " + FONT; g.textAlign = "center"; g.textBaseline = "middle";
+  const rows = wrap(g, text, W * 0.8).slice(0, 2);
+  rows.forEach((row, r) => { g.globalAlpha = out; g.fillStyle = theme.text; g.fillText(row.words.map((w) => w.word).join(" "), W / 2, y + r * size * 1.25 + size / 2); });
+  return y + rows.length * size * 1.25 + U * 0.04;
+}
+function drawChart(g, s, t) {
+  const c = s.chart, out = sceneOut(s, t), n = c.values.length;
+  // In a tall frame a card stays inside the strip the apps leave clear on the right.
+  const z = cardZone(s), title = c.title ? U * 0.12 : 0;
+  const boxW = Math.min(W * (TALL ? 0.76 : 0.84), U * 1.1), boxH = Math.min(z.h - title, U * 0.85);
+  const left = (W - boxW) / 2, top = z.top + (z.h - boxH - title) / 2;
+  g.save(); g.shadowColor = "rgba(0, 0, 0, 0.45)"; g.shadowBlur = U * 0.02;
+  const y0 = cardTitle(g, c.title, top, out);
+  const lab = Math.round(U * (n > 8 ? 0.028 : 0.036)), val = Math.round(U * (n > 6 ? 0.034 : 0.044));
+  const plotTop = y0 + val * 1.6, plotBottom = top + title + boxH - lab * 1.8, plotH = plotBottom - plotTop;
+  const max = Math.max(...c.values.map((v) => v.value)) || 1;
+  // The axis line draws first.
+  const axis = easeOut((t - 150) / 400);
+  g.globalAlpha = out * 0.6; g.strokeStyle = theme.text; g.lineWidth = Math.max(2, U * 0.004);
+  g.beginPath(); g.moveTo(left, plotBottom); g.lineTo(left + boxW * axis, plotBottom); g.stroke();
+  const slot = boxW / n, lit = (v) => c.highlight === null || c.highlight === v.label;
+  const points = [];
+  c.values.forEach((v, k) => {
+    const grow = easeOut((t - 350 - k * 140) / 650), cx = left + slot * (k + 0.5), h = plotH * (v.value / max) * grow;
+    points.push({ x: cx, y: plotBottom - plotH * (v.value / max), grow });
+    if (c.type === "bar") {
+      const bw = slot * 0.62;
+      g.globalAlpha = out * (lit(v) ? 1 : 0.45); g.fillStyle = lit(v) ? theme.accent : theme.text;
+      if (h > 1) { g.beginPath(); g.roundRect(cx - bw / 2, plotBottom - h, bw, h, [Math.min(bw * 0.18, h), Math.min(bw * 0.18, h), 0, 0]); g.fill(); }
+      g.globalAlpha = out * clamp(grow * 2 - 1); g.fillStyle = theme.text; g.font = "700 " + val + "px " + FONT; g.textAlign = "center"; g.textBaseline = "bottom";
+      g.fillText(fmtNum(v.value * grow, c), cx, plotBottom - h - val * 0.25);
+    }
+    g.globalAlpha = out * easeOut((t - 250 - k * 80) / 400); g.fillStyle = theme.text; g.font = "500 " + lab + "px " + FONT; g.textAlign = "center"; g.textBaseline = "top";
+    g.fillText(v.label, cx, plotBottom + lab * 0.5);
+  });
+  if (c.type === "line") {
+    // The line draws from left to right; each point lands as the line reaches it.
+    const reach = clamp((t - 400) / Math.max(900, s.dur * 0.45)) * (n - 1);
+    g.globalAlpha = out; g.strokeStyle = theme.accent; g.lineWidth = Math.max(4, U * 0.009); g.lineJoin = "round"; g.lineCap = "round";
+    g.beginPath(); g.moveTo(points[0].x, points[0].y);
+    for (let k = 1; k < n && k - 1 < reach; k++) { const f = Math.min(1, reach - (k - 1)), a = points[k - 1], b = points[k]; g.lineTo(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f); }
+    g.stroke();
+    // A soft fill under the line.
+    points.forEach((p, k) => {
+      if (k > reach + 0.001) return;
+      const v = c.values[k], r = Math.max(6, U * 0.012) * (lit(v) && c.highlight !== null ? 1.5 : 1);
+      g.fillStyle = lit(v) ? theme.accent : theme.text; g.beginPath(); g.arc(p.x, p.y, r, 0, Math.PI * 2); g.fill();
+      if (k === Math.floor(reach) || (c.highlight !== null && v.label === c.highlight) || k === n - 1) {
+        g.fillStyle = theme.text; g.font = "700 " + val + "px " + FONT; g.textAlign = "center"; g.textBaseline = "bottom";
+        g.fillText(fmtNum(v.value, c), p.x, p.y - r - val * 0.3);
+      }
+    });
+  }
+  g.restore();
+  note("the chart", left, top, left + boxW, plotBottom + lab * 1.8);
+}
+function drawDiagram(g, s, t) {
+  const d = s.diagram, out = sceneOut(s, t), n = d.steps.length;
+  const row = d.layout ? d.layout === "row" : W > H * 1.15;
+  g.save();
+  const z = cardZone(s), titleH = d.title ? U * 0.12 : 0;
+  // The largest type at which every box, and the title, fit the band.
+  let size, gap, pad, boxW, fits, boxH, all;
+  for (let k = 1; ; k -= 0.06) {
+    size = Math.round(U * (row && n > 3 ? 0.034 : 0.044) * k);
+    g.font = "700 " + size + "px " + FONT;
+    gap = U * (row ? 0.07 : 0.06) * k; pad = size * 0.8;
+    boxW = row ? Math.min((W * (TALL ? 0.76 : 0.9) - gap * (n - 1)) / n, U * 0.42) : Math.min(W * 0.7, U * 0.8);
+    fits = d.steps.map((x) => wrap(g, x, boxW - pad * 2).slice(0, 3));
+    boxH = Math.max(...fits.map((r) => r.length)) * size * 1.25 + pad * 1.6;
+    all = row ? n * boxW + (n - 1) * gap : n * boxH + (n - 1) * gap;
+    if ((row ? boxH : all) + titleH + (d.loop ? U * 0.1 : 0) <= z.h || k < 0.5) break;
+  }
+  let top = z.top + (z.h - (row ? boxH : all) - titleH - (d.loop && row ? U * 0.09 : 0)) / 2;
+  if (d.title) top = cardTitle(g, d.title, top, out);
+  g.font = "700 " + size + "px " + FONT;
+  const at = (k) => (row ? { x: (W - all) / 2 + k * (boxW + gap), y: top } : { x: (W - boxW) / 2, y: top + k * (boxH + gap) });
+  const per = Math.min(650, Math.max(380, (s.dur - 900) / n));
+  d.steps.forEach((step, k) => {
+    const p = at(k), a = easeOut((t - 250 - k * per) / 420), pop = a <= 0 ? 0 : 0.85 + 0.15 * back(clamp((t - 250 - k * per) / 420));
+    if (a <= 0) return;
+    // The arrow from the box before draws in as this box arrives.
+    if (k > 0) {
+      const q = at(k - 1), f = clamp((t - 250 - k * per + 200) / 300);
+      const [x0, y0, x1, y1] = row ? [q.x + boxW + gap * 0.18, q.y + boxH / 2, p.x - gap * 0.18, p.y + boxH / 2] : [q.x + boxW / 2, q.y + boxH + gap * 0.18, p.x + boxW / 2, p.y - gap * 0.18];
+      arrowLine(g, x0, y0, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, out, f >= 1);
+    }
+    g.save(); g.globalAlpha = a * out; g.translate(p.x + boxW / 2, p.y + boxH / 2); g.scale(pop, pop);
+    const last = k === n - 1;
+    g.fillStyle = last ? theme.accent : rgba(theme.text, 0.12); g.strokeStyle = last ? theme.accent : rgba(theme.text, 0.55); g.lineWidth = Math.max(2, U * 0.004);
+    g.beginPath(); g.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, U * 0.025); g.fill(); g.stroke();
+    g.fillStyle = last ? onAccent : theme.text; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 " + size + "px " + FONT;
+    fits[k].forEach((r, i) => g.fillText(r.words.map((w) => w.word).join(" "), 0, (i - (fits[k].length - 1) / 2) * size * 1.25));
+    g.restore();
+  });
+  // A loop: the last box leads back to the first, drawn once every box is in.
+  if (d.loop && n > 2) {
+    const f = clamp((t - 250 - n * per) / 500), a = at(0), b = at(n - 1);
+    if (f > 0) {
+      g.save(); g.globalAlpha = out; g.strokeStyle = theme.accent; g.lineWidth = Math.max(3, U * 0.006); g.setLineDash([U * 0.015, U * 0.012]);
+      const bend = row ? U * 0.09 : U * 0.12;
+      g.beginPath();
+      if (row) { g.moveTo(b.x + boxW / 2, b.y + boxH + U * 0.01); g.bezierCurveTo(b.x + boxW / 2, b.y + boxH + bend, a.x + boxW / 2, a.y + boxH + bend, a.x + boxW / 2, a.y + boxH + U * 0.01); }
+      else { g.moveTo(b.x + boxW + U * 0.01, b.y + boxH / 2); g.bezierCurveTo(b.x + boxW + bend, b.y + boxH / 2, a.x + boxW + bend, a.y + boxH / 2, a.x + boxW + U * 0.01, a.y + boxH / 2); }
+      g.globalAlpha = out * f; g.stroke(); g.restore();
+    }
+  }
+  g.restore();
+  const first = at(0), lastP = at(n - 1);
+  note("the diagram", Math.min(first.x, lastP.x), first.y, Math.max(first.x, lastP.x) + boxW, lastP.y + boxH + (d.loop && row ? U * 0.09 : 0));
+}
+function arrowLine(g, x0, y0, x1, y1, out, head) {
+  g.save(); g.globalAlpha = out; g.strokeStyle = theme.text; g.fillStyle = theme.text; g.lineWidth = Math.max(3, U * 0.006); g.lineCap = "round";
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  if (head) {
+    const ang = Math.atan2(y1 - y0, x1 - x0), r = U * 0.022;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - r * Math.cos(ang - 0.5), y1 - r * Math.sin(ang - 0.5)); g.lineTo(x1 - r * Math.cos(ang + 0.5), y1 - r * Math.sin(ang + 0.5)); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+// Code colours: keywords in the accent, strings green, numbers orange, comments grey.
+const KEYWORDS = new Set("if else elif for while do return function def class const let var import from export new await async try catch except finally with as in of not and or is None null undefined true false True False this self print fn pub struct impl match use mut select where insert update delete into values create table".split(" "));
+function tokens(line) {
+  const out = [], re = /(\/\/.*$|#.*$|--.*$)|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.]*\b)|([A-Za-z_][\w]*)|(\s+)|(.)/g;
+  let m;
+  while ((m = re.exec(line))) out.push({ text: m[0], kind: m[1] ? "comment" : m[2] ? "string" : m[3] ? "number" : m[4] ? (KEYWORDS.has(m[4]) ? "keyword" : "name") : "plain" });
+  return out;
+}
+function drawCode(g, s, t) {
+  const c = s.code, out = sceneOut(s, t), n = c.lines.length, longest = Math.max(8, ...c.lines.map((l) => l.length));
+  const cardW = Math.min(W * (TALL ? 0.76 : 0.9), U * 1.2), pad = U * 0.04;
+  const z = cardZone(s), head = U * 0.07;
+  const size = Math.round(Math.min(U * 0.045, (cardW - pad * 2 - U * 0.06) / ((longest + 2) * 0.6), (z.h - head - pad * 2) / (n * 1.5)));
+  const lineH = size * 1.5, cardH = head + pad + n * lineH + pad;
+  const x0 = (W - cardW) / 2, y0 = z.top + (z.h - cardH) / 2;
+  const a = easeOut((t - 120) / 380);
+  g.save(); g.globalAlpha = a * out;
+  g.shadowColor = "rgba(0, 0, 0, 0.55)"; g.shadowBlur = U * 0.04; g.shadowOffsetY = U * 0.01;
+  g.fillStyle = "#14161c"; g.beginPath(); g.roundRect(x0, y0 + (1 - a) * U * 0.04, cardW, cardH, U * 0.025); g.fill();
+  g.shadowColor = "transparent";
+  // The window's three dots and the language.
+  ["#ff5f57", "#febc2e", "#28c840"].forEach((col, k) => { g.fillStyle = col; g.beginPath(); g.arc(x0 + pad + k * U * 0.03, y0 + head / 2, U * 0.009, 0, Math.PI * 2); g.fill(); });
+  if (c.language) { g.fillStyle = "rgba(255, 255, 255, 0.5)"; g.font = "600 " + Math.round(U * 0.028) + "px " + FONT; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(c.language, x0 + cardW - pad, y0 + head / 2); }
+  const per = Math.min(260, Math.max(90, (s.dur * 0.45) / n)), done = 300 + n * per;
+  const colour = { keyword: theme.accent, string: "#a5d6a7", number: "#ffb86c", comment: "#7c8594", name: "#e8eaf0", plain: "#c9ced8" };
+  c.lines.forEach((line, k) => {
+    const ly = y0 + head + pad + k * lineH, appear = clamp((t - 300 - k * per) / 220);
+    if (appear <= 0) return;
+    // A highlighted line gets a band once every line is in.
+    if (c.highlight.includes(k + 1)) {
+      const hb = easeOut((t - done) / 380);
+      if (hb > 0) { g.globalAlpha = out * hb; g.fillStyle = rgba(theme.accent, 0.3); g.fillRect(x0, ly, cardW, lineH); g.fillStyle = theme.accent; g.fillRect(x0, ly, Math.max(4, U * 0.007), lineH); }
+    }
+    g.globalAlpha = out * appear; g.font = "500 " + size + "px " + MONO; g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillStyle = "rgba(255, 255, 255, 0.28)"; g.textAlign = "right"; g.fillText(String(k + 1), x0 + pad + size * 1.2, ly + lineH / 2); g.textAlign = "left";
+    let x = x0 + pad + size * 2;
+    for (const tok of tokens(line)) { g.fillStyle = colour[tok.kind]; g.fillText(tok.text, x, ly + lineH / 2); x += g.measureText(tok.text).width; }
+  });
+  g.restore();
+  note("the code card", x0, y0, x0 + cardW, y0 + cardH);
+}
+
 // A quote: a large opening mark in the accent colour, the words arriving line by line,
 // and who said it under a short rule.
 function drawQuote(g, s, t) {
@@ -506,6 +684,49 @@ function pipBox(corner) {
 }
 
 // The words a scene shows on screen, arriving in the scene's own way.
+// What moves behind words when a scene has no picture, so it is never still: soft lights
+// (the default), a quiet grid drifting upward ("clean"), or flat shapes ("flat").
+function drawBackdrop(g, at) {
+  const kind = FX.backdrop || "lights", U = Math.min(W, H);
+  if (kind === "grid") {
+    const step = U * 0.09, off = (at * U * 0.012) % step;
+    g.save(); g.strokeStyle = rgba(theme.text, 0.07); g.lineWidth = Math.max(1, U * 0.0016);
+    g.beginPath();
+    for (let x = (W / 2) % step; x < W; x += step) { g.moveTo(x, 0); g.lineTo(x, H); }
+    for (let y = H - off; y > -step; y -= step) { g.moveTo(0, y); g.lineTo(W, y); }
+    g.stroke();
+    const glow = g.createRadialGradient(W * 0.5, H * 0.35, 0, W * 0.5, H * 0.35, U * 0.9);
+    glow.addColorStop(0, rgba(theme.accent, 0.16)); glow.addColorStop(1, rgba(theme.accent, 0));
+    g.fillStyle = glow; g.fillRect(0, 0, W, H); g.restore();
+    return;
+  }
+  if (kind === "shapes") {
+    // Flat shapes in the accent and the text colour, each drifting and turning on its own clock.
+    const shapes = [[0.12, 0.18, 0.16, 0, 0.11], [0.88, 0.3, 0.11, 1, 0.07], [0.2, 0.82, 0.13, 2, 0.09], [0.82, 0.86, 0.18, 0, 0.05], [0.55, 0.08, 0.07, 3, 0.13], [0.05, 0.5, 0.06, 1, 0.1]];
+    g.save();
+    shapes.forEach(([fx, fy, r, kind, sp], i) => {
+      const x = W * (fx + 0.03 * Math.sin(at * sp * 3 + i)), y = H * (fy + 0.025 * Math.cos(at * sp * 2.4 + i * 2)), R = U * r;
+      g.save(); g.translate(x, y); g.rotate(at * sp * (i % 2 ? -1 : 1));
+      g.globalAlpha = i % 3 === 1 ? 0.14 : 0.85;
+      g.fillStyle = i % 3 === 1 ? theme.text : theme.accent; g.strokeStyle = g.fillStyle;
+      g.beginPath();
+      if (kind === 0) { g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); }
+      else if (kind === 1) { g.lineWidth = R * 0.28; g.arc(0, 0, R, 0, Math.PI * 2); g.stroke(); }
+      else if (kind === 2) { g.roundRect(-R, -R, R * 2, R * 2, R * 0.3); g.fill(); }
+      else { g.moveTo(0, -R); g.lineTo(R * 0.87, R * 0.5); g.lineTo(-R * 0.87, R * 0.5); g.closePath(); g.fill(); }
+      g.restore();
+    });
+    g.restore();
+    return;
+  }
+  for (const [fx, fy, r, a, sp] of [[0.2, 0.25, 0.75, 0.3, 0.21], [0.85, 0.6, 0.9, 0.22, 0.16], [0.4, 0.95, 0.7, 0.2, 0.27]]) {
+    const x = W * (fx + 0.12 * Math.sin(at * sp * 2 + fx * 9)), y = H * (fy + 0.08 * Math.cos(at * sp * 1.6 + fy * 7));
+    const glow = g.createRadialGradient(x, y, 0, x, y, W * r);
+    glow.addColorStop(0, rgba(theme.accent, a)); glow.addColorStop(1, rgba(theme.accent, 0));
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  }
+}
+
 function drawText(g, s, t) {
   const step = s.step && !hidden.has("step") ? s.step : null;
   if (!s.text && !step) return;
@@ -641,20 +862,14 @@ async function drawScene(g, s, t, bare) {
     else if (s.text && s.textPosition === "middle") { g.fillStyle = "rgba(0, 0, 0, 0.34)"; g.fillRect(0, 0, W, H); }
     else if (s.text && s.textPosition === "bottom") shade(H, H * 0.5, 0.66);
     // A counting number or a quote reads over a darkened picture.
-    if (!bare && ((s.stat && !hidden.has("stat")) || (s.quote && !hidden.has("quote"))) && s.textPosition !== "middle") { g.fillStyle = "rgba(0, 0, 0, 0.5)"; g.fillRect(0, 0, W, H); }
+    if (!bare && ["stat", "quote", "chart", "diagram", "code"].some((k) => s[k] && !hidden.has(k)) && s.textPosition !== "middle") { g.fillStyle = "rgba(0, 0, 0, 0.5)"; g.fillRect(0, 0, W, H); }
     if (!bare && T.captions.style !== "none" && s.say) T.captions.position === "top" ? shade(0, H * 0.4, 0.4) : T.captions.position === "bottom" ? shade(H, H * 0.52, 0.5) : null;
   } else {
     // No picture: the theme's own colours, with slow lights so it is never still.
     const gr = g.createLinearGradient(0, 0, W * 0.4, H);
     gr.addColorStop(0, theme.background[0]); gr.addColorStop(1, theme.background[1]);
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    const at = (s.start + t) / 1000;
-    for (const [fx, fy, r, a, sp] of [[0.2, 0.25, 0.75, 0.3, 0.21], [0.85, 0.6, 0.9, 0.22, 0.16], [0.4, 0.95, 0.7, 0.2, 0.27]]) {
-      const x = W * (fx + 0.12 * Math.sin(at * sp * 2 + fx * 9)), y = H * (fy + 0.08 * Math.cos(at * sp * 1.6 + fy * 7));
-      const glow = g.createRadialGradient(x, y, 0, x, y, W * r);
-      glow.addColorStop(0, rgba(theme.accent, a)); glow.addColorStop(1, rgba(theme.accent, 0));
-      g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    }
+    drawBackdrop(g, (s.start + t) / 1000);
   }
   if (!bare && s.opener) drawOpener(g, s, t);
   if (!bare) drawText(g, s, t);
@@ -670,6 +885,9 @@ async function drawScene(g, s, t, bare) {
     }
     if (s.stat && !hidden.has("stat")) drawStat(g, s, t);
     if (s.quote && !hidden.has("quote")) drawQuote(g, s, t);
+    if (s.chart && !hidden.has("chart")) drawChart(g, s, t);
+    if (s.diagram && !hidden.has("diagram")) drawDiagram(g, s, t);
+    if (s.code && !hidden.has("code")) drawCode(g, s, t);
     if (s.callouts.length && !hidden.has("callouts")) drawCallouts(g, s, t, rect);
     if (s.icons.length && !hidden.has("icons")) drawIcons(g, s, t);
     if (s.lowerThird && !hidden.has("lowerThird")) drawLowerThird(g, s, t);
@@ -969,7 +1187,7 @@ window.graphicsProof = async () => {
   const found = [];
   for (const s of T.scenes) {
     const whole = { at: 0, end: s.dur };
-    const kinds = { callouts: s.callouts[0], lowerThird: s.lowerThird, step: s.step && whole, stat: s.stat && whole, quote: s.quote && whole, cta: s.cta, icons: s.icons[0], split: s.split?.media && whole };
+    const kinds = { callouts: s.callouts[0], lowerThird: s.lowerThird, step: s.step && whole, stat: s.stat && whole, quote: s.quote && whole, chart: s.chart && whole, diagram: s.diagram && whole, code: s.code && whole, cta: s.cta, icons: s.icons[0], split: s.split?.media && whole };
     for (const [kind, o] of Object.entries(kinds)) {
       if (!o) continue;
       const t = clamp(o.at + Math.min(1500, (Math.min(o.end, s.dur) - o.at) * 0.6), Math.min(s.transitionMs + 40, s.dur - 320), s.dur - 320);
