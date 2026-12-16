@@ -1,5 +1,12 @@
 # Changes
 
+## 1.11.1
+
+- **The flat look's shapes frame the reel instead of covering it.** They are smaller and
+  softer, sit on the frame's edges partly outside it, and keep to the corners in a wide
+  frame, so they no longer run behind the title, the captions or a chart, diagram or code
+  card.
+
 ## 1.11.0
 
 More to work with.

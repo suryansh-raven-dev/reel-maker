@@ -701,13 +701,16 @@ function drawBackdrop(g, at) {
     return;
   }
   if (kind === "shapes") {
-    // Flat shapes in the accent and the text colour, each drifting and turning on its own clock.
-    const shapes = [[0.12, 0.18, 0.16, 0, 0.11], [0.88, 0.3, 0.11, 1, 0.07], [0.2, 0.82, 0.13, 2, 0.09], [0.82, 0.86, 0.18, 0, 0.05], [0.55, 0.08, 0.07, 3, 0.13], [0.05, 0.5, 0.06, 1, 0.1]];
+    // Flat shapes in the accent and the text colour, each drifting and turning on its own
+    // clock. They sit on the frame's edges, partly outside it, and stay muted, so they frame
+    // the words, captions and cards in the middle and never run behind them.
+    const shapes = [[0.02, 0.1, 0.11, 0, 0.11], [0.99, 0.2, 0.08, 1, 0.07], [0.0, 0.93, 0.1, 2, 0.09], [0.98, 0.9, 0.12, 0, 0.05], [0.97, 0.52, 0.05, 3, 0.13], [0.02, 0.5, 0.05, 1, 0.1]];
     g.save();
-    shapes.forEach(([fx, fy, r, kind, sp], i) => {
-      const x = W * (fx + 0.03 * Math.sin(at * sp * 3 + i)), y = H * (fy + 0.025 * Math.cos(at * sp * 2.4 + i * 2)), R = U * r;
+    // A wide frame's cards run nearly edge to edge: there the shapes keep to the corners.
+    (TALL ? shapes : shapes.slice(0, 4)).forEach(([fx, fy, r, kind, sp], i) => {
+      const x = W * (fx + 0.015 * Math.sin(at * sp * 3 + i)), y = H * (fy + 0.02 * Math.cos(at * sp * 2.4 + i * 2)), R = U * r;
       g.save(); g.translate(x, y); g.rotate(at * sp * (i % 2 ? -1 : 1));
-      g.globalAlpha = i % 3 === 1 ? 0.14 : 0.85;
+      g.globalAlpha = i % 3 === 1 ? 0.12 : 0.5;
       g.fillStyle = i % 3 === 1 ? theme.text : theme.accent; g.strokeStyle = g.fillStyle;
       g.beginPath();
       if (kind === 0) { g.arc(0, 0, R, 0, Math.PI * 2); g.fill(); }
